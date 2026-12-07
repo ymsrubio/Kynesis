@@ -64,6 +64,17 @@ test.describe("Calibration from a recorded clip", () => {
     await expect(slot(page, 0)).not.toHaveAttribute("data-color", /#/);
   });
 
+  test("can be restarted midway, dropping the faces captured so far", async ({ page }) => {
+    await startCalibration(page, 0);
+    const prompt = page.locator("#calibration-prompt");
+    await expect(prompt).toContainText("Face 2 of 6", { timeout: 15_000 });
+
+    await page.getByRole("button", { name: "Restart" }).click();
+    await expect(prompt).toContainText("Face 1 of 6");
+    await expect(slot(page, 0)).not.toHaveAttribute("data-color", /#/);
+    await expect(prompt).toHaveAttribute("data-state", "done", { timeout: 40_000 });
+  });
+
   test("draws the guide over the feed", async ({ page }) => {
     await page.goto(CLIP);
     const feed = (await page.locator("#feed").boundingBox())!;

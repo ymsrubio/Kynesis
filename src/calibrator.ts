@@ -37,7 +37,7 @@ const mean = (labs: Lab[]): Lab => ({
  */
 export function createCalibrator(): Calibrator {
   let captured: readonly Lab[] = [];
-  let window: Lab[] = [];
+  let recent: Lab[] = [];
   let state: CalibratorState = { captured, calibration: null, notice: null };
   const set = (notice: Notice | null) => {
     if (notice !== state.notice) state = { ...state, notice };
@@ -51,13 +51,13 @@ export function createCalibrator(): Calibrator {
     push(reading) {
       if (state.calibration) return state;
       if (!faceInGuide(reading)) {
-        window = [];
+        recent = [];
         return set("off-guide");
       }
-      window = [...window, rgbToLab(reading.center)].slice(-STEADY_FRAMES);
-      if (window.length < STEADY_FRAMES) return set(null);
-      const center = mean(window);
-      if (window.some((l) => deltaE(l, center) > STEADY_DELTA_E)) return set(null);
+      recent = [...recent, rgbToLab(reading.center)].slice(-STEADY_FRAMES);
+      if (recent.length < STEADY_FRAMES) return set(null);
+      const center = mean(recent);
+      if (recent.some((l) => deltaE(l, center) > STEADY_DELTA_E)) return set(null);
       if (captured.some((l) => deltaE(l, center) < DISTINCT_DELTA_E)) return set("already-captured");
 
       captured = [...captured, center];
