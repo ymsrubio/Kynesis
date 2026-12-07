@@ -47,7 +47,7 @@ One colored tile on a face of a **Speedcube**. Kynesis reads each visible sticke
 _Avoid_: Facelet, tile
 
 **Guide**:
-The on-screen outline that shows the cuber where to hold the **Speedcube** in the frame. Because the cuber holds the cube inside it, Kynesis never has to search the frame for the cube.
+The on-screen outline that shows the cuber where to hold the **Speedcube** in the frame. Because the cuber holds the cube inside it, Kynesis never has to search the frame for the cube. The Guide is an MVP shortcut. Kynesis is meant to follow the cube at any angle later (ADR 0003).
 _Avoid_: Target box, outline
 
 ## Relationships
