@@ -10,7 +10,7 @@ The seven default labels, unchanged: `bug`, `enhancement`, `needs-triage`, `need
 
 ### Domain docs
 
-Single-context: one `GLOSSARY.md` at the root, and ADRs in `docs/adr/` once the first one is written. See `docs/agents/domain.md`.
+Single-context: one `GLOSSARY.md` at the root, and ADRs in `docs/adr/`. See `docs/agents/domain.md`.
 
 ### External peers
 
