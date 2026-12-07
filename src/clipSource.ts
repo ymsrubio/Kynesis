@@ -1,6 +1,6 @@
 import type { VideoSource } from "./videoSource";
 
-/** A recorded clip (any URL the browser can play) looped into the same video element. */
+/** A recorded clip, at a URL the caller has already vetted (see chooseSource), looped into the same video element. */
 export class ClipSource implements VideoSource {
   readonly kind = "clip";
 

@@ -46,6 +46,12 @@ test.describe("playing a recorded clip", () => {
     await expect(page.locator("#status")).toHaveAttribute("data-state", "playing");
     expect(external).toEqual([]);
   });
+
+  test("says so when the clip cannot be loaded", async ({ page }) => {
+    await page.goto("/?clip=/clips/missing.webm");
+    await expect(page.locator("#status")).toHaveAttribute("data-state", "error");
+    await expect(page.locator("#status")).toContainText("Could not start the clip");
+  });
 });
 
 test.describe("using the live camera", () => {

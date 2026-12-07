@@ -10,6 +10,13 @@ describe("startFeed", () => {
     const s = status();
     await startFeed({ kind: "camera", start: () => Promise.resolve() }, video(false), s);
     expect(s.dataset.state).toBe("playing");
+    expect(s.textContent).toBe("Live camera");
+  });
+
+  it("names a recorded clip when one is playing", async () => {
+    const s = status();
+    await startFeed({ kind: "clip", start: () => Promise.resolve() }, video(false), s);
+    expect(s.textContent).toBe("Recorded clip");
   });
 
   it("does not report an error when play() was interrupted but the video is playing", async () => {
