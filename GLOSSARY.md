@@ -42,6 +42,14 @@ _Avoid_: History, transcript, solution
 The step where the cuber shows each face of their **Speedcube** to the camera once, so Kynesis learns how that cube's sticker colors look in the current lighting.
 _Avoid_: Setup, scan
 
+**Sticker**:
+One colored tile on a face of a **Speedcube**. Kynesis reads each visible sticker's color on every frame.
+_Avoid_: Facelet, tile
+
+**Guide**:
+The on-screen outline that shows the cuber where to hold the **Speedcube** in the frame. Because the cuber holds the cube inside it, Kynesis never has to search the frame for the cube.
+_Avoid_: Target box, outline
+
 ## Relationships
 
 - A **Cuber** turns one **Speedcube** in front of one camera
