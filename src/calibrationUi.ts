@@ -1,9 +1,10 @@
-import { COLOR_CLASSES, labToRgb, type Rgb } from "./calibration";
+import { COLOR_CLASSES, labToRgb } from "./calibration";
 import { calibrationStore } from "./calibrationStore";
-import { createCalibrator, type Calibrator, type CalibratorState } from "./calibrator";
+import { createCalibrator, type Calibrator, type CalibratorState, type CenterReading } from "./calibrator";
 import type { FinderRunner } from "./finderUi";
 import type { Sighting } from "./sighting";
 import { centerSpot, sampleAt } from "./stickerColor";
+import { grabFrame } from "./videoFrame";
 
 const hex = ([r, g, b]: readonly number[]) =>
   "#" + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
@@ -23,16 +24,12 @@ export interface CalibrationElements {
   swatches: readonly HTMLElement[];
 }
 
-/** The color at the center of the face toward the camera in the video's current frame, or null when it is not in view. */
-function readCenter(video: HTMLVideoElement, canvas: HTMLCanvasElement, sighting: Sighting): Rgb | null {
+/** What the video's current frame shows at the center of the face toward the camera. */
+function readCenter(video: HTMLVideoElement, canvas: HTMLCanvasElement, sighting: Sighting, time: number): CenterReading {
   const spot = centerSpot(sighting);
-  if (!spot) return null;
-  const { videoWidth: width, videoHeight: height } = video;
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
-  ctx.drawImage(video, 0, 0);
-  return sampleAt({ data: ctx.getImageData(0, 0, width, height).data, width, height }, spot.x, spot.y, spot.radius);
+  if (!spot) return { center: null, time };
+  const center = sampleAt(grabFrame(video, canvas), spot.x, spot.y, spot.radius);
+  return { center, name: spot.name, time };
 }
 
 /**
@@ -74,10 +71,10 @@ export function mountCalibration(els: CalibrationElements, finder: FinderRunner)
       return;
     }
     const before = calibrator.state;
-    const after = calibrator.push({ center: readCenter(els.video, canvas, status.result.sighting), time: performance.now() });
+    const after = calibrator.push(readCenter(els.video, canvas, status.result.sighting, performance.now()));
     if (after === before) return;
     render(after);
-    if (after.calibration) calibrationStore.set(after.calibration);
+    if (after.calibration) calibrationStore.set({ colors: after.calibration, names: after.names });
   });
 
   els.button.addEventListener("click", () => {

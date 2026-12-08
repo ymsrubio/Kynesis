@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { classify, rgbToLab, type Rgb } from "../src/calibration";
 import { createCalibrator, STEADY_MS } from "../src/calibrator";
+import type { StickerColor } from "../src/sighting";
 
 const COLORS: Rgb[] = [[240, 240, 235], [10, 150, 90], [190, 30, 50], [10, 80, 180], [250, 90, 10], [250, 210, 20]];
 /** The Cube finder runs at 5 to 30 runs a second depending on the device; tests use a slow 5. */
@@ -116,6 +117,15 @@ describe("Calibrator", () => {
       order.forEach((color, cls) => expect(classify(cal, COLORS[color])).toBe(cls));
       expect(cal[0].L).toBeCloseTo(rgbToLab(COLORS[order[0]]).L, 3);
     }
+  });
+
+  it("learns the model's name for each color, as the model named it most while the face was held", () => {
+    const c = createCalibrator();
+    let t = 0;
+    const push = (center: Rgb, name: StickerColor | null) => c.push({ center, name, time: (t += RUN_MS) });
+    for (const name of ["red", "orange", "red", "red"] as const) push(COLORS[2], name);
+    for (let i = 0; i < 4; i++) push(COLORS[0], "white");
+    expect(c.state.names).toEqual(["red", "white"]);
   });
 
   it("leaves the finished Calibration untouched by later readings", () => {

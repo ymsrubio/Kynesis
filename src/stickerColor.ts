@@ -1,5 +1,5 @@
 import type { Rgb } from "./calibration";
-import type { Sighting } from "./sighting";
+import type { SightedFace, Sighting, StickerColor } from "./sighting";
 
 /** RGBA pixels of one video frame, row by row. */
 export interface Frame {
@@ -46,13 +46,18 @@ export function sampleAt(frame: Frame, x: number, y: number, radius: number): Rg
 
 /**
  * Where to read the center sticker of the face toward the camera (B), which is the face Calibration
- * learns. Null when no face is toward the camera or its center is hidden, so a finger is never learned.
+ * learns, with the color the model named there. Null when no face is toward the camera or its center is hidden, so a finger is never learned.
  */
-export function centerSpot(sighting: Sighting): Spot | null {
+export function centerSpot(sighting: Sighting): (Spot & { readonly name: StickerColor }) | null {
   const face = sighting.faces.find((f) => f.face === "B");
   const center = face?.stickers[4];
   if (!face || !center?.seen) return null;
+  return { x: center.x, y: center.y, radius: spotRadius(face), name: center.color };
+}
+
+/** How far around a sticker's middle to read its color on this face: well inside the sticker, clear of its edges. */
+export function spotRadius(face: SightedFace): number {
   const [a, b, c, d] = face.outline;
   const area = Math.abs((a.x - c.x) * (b.y - d.y) - (b.x - d.x) * (a.y - c.y)) / 2;
-  return { x: center.x, y: center.y, radius: (SPOT_SIZE * Math.sqrt(area)) / 3 };
+  return (SPOT_SIZE * Math.sqrt(area)) / 3;
 }

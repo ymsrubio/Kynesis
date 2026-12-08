@@ -49,6 +49,10 @@ export function project(camera: Camera, p: Vec): { x: number; y: number } {
   return { x: 320 + x * Math.cos(a) - y * Math.sin(a), y: 240 + x * Math.sin(a) + y * Math.cos(a) };
 }
 
+/** A sticker's four corners in the image, going round it. */
+export const stickerCorners = (camera: Camera, face: Face, row: number, col: number) =>
+  [[-0.5, -0.5], [-0.5, 0.5], [0.5, 0.5], [0.5, -0.5]].map(([dr, dc]) => project(camera, SURFACE[face](row + dr, col + dc)));
+
 export const visibleFaces = (camera: Camera): Face[] =>
   FACE_ORDER.filter((f) => dot(NORMAL[f], sub(camera.at, SURFACE[f](1, 1))) > 0.05);
 
