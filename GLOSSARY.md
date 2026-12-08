@@ -47,13 +47,21 @@ One colored tile on a face of a **Speedcube**. Kynesis reads each visible sticke
 _Avoid_: Facelet, tile
 
 **Guide**:
-The on-screen outline that shows the cuber where to hold the **Speedcube** in the frame. Because the cuber holds the cube inside it, Kynesis never has to search the frame for the cube. The Guide is an MVP shortcut. Kynesis is meant to follow the cube at any angle later (ADR 0003).
+The on-screen outline that showed the cuber where to hold the **Speedcube**, so Kynesis could read fixed places in the frame instead of searching for the cube. Being retired: the **Cube finder** finds the cube anywhere in the frame, so the cuber no longer holds it in a fixed place (ADR 0004).
 _Avoid_: Target box, outline
+
+**Cube finder**:
+The step that looks at one video frame and says where each visible **Sticker** of the **Speedcube** is. Everything that reads the cube asks the Cube finder. It finds the cube anywhere in the frame, at any angle, with fingers in the way (ADR 0004).
+_Avoid_: Locator, tracker, detector
+
+**Sighting**:
+The **Cube finder**'s answer for one frame: for each **Sticker** in view, which face it is on, where it is in the frame, the color seen there, and whether it is seen or hidden. A hidden sticker (under a finger, in glare, out of the frame) is reported as hidden, never guessed.
+_Avoid_: Detection, reading
 
 ## Relationships
 
 - A **Cuber** turns one **Speedcube** in front of one camera
-- The camera faces the **Cuber**, so it sees the cuber's B and U faces, with the cuber's R on the camera's left
+- The camera faces the **Cuber**, so it usually sees the cuber's B and U faces, with the cuber's R on the camera's left
 - One **Calibration** covers every **Move log** recorded until the page is reloaded or the cuber recalibrates
 - Every **Move** is a **Face turn**, a **Wide move**, a **Slice move** or a **Rotation**
 - A **Wide move** leaves the pieces exactly where a **Face turn** plus a **Rotation** would (r = L x), but it is a different **Move**
