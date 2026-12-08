@@ -1,9 +1,18 @@
 import { backendOrder } from "./backend";
-import { createCubeFinder } from "./cubeFinder";
+import { createCubeFinder, type FinderResult } from "./cubeFinder";
 import { runFinderLoop } from "./finderLoop";
 import { drawFinderResult } from "./pointOverlay";
 
 const NAMES = { webgpu: "WebGPU", wasm: "WASM" } as const;
+
+/** "B 9 seen, U 7 seen 2 hidden", or "no face" */
+function describe(result: FinderResult): string {
+  const faces = result.sighting.faces.map((f) => {
+    const seen = f.stickers.filter((s) => s.seen).length;
+    return `${f.face} ${seen} seen${seen < 9 ? ` ${9 - seen} hidden` : ""}`;
+  });
+  return faces.length ? faces.join(", ") : "no face";
+}
 
 /**
  * Loads the Cube finder (about 95 MB of models, cached after the first time) and runs it on the video
@@ -42,7 +51,7 @@ export async function mountFinder(video: HTMLVideoElement, readout: HTMLElement,
       readout.dataset.state = "running";
       readout.dataset.fps = fps.toFixed(1);
       readout.textContent =
-        `Cube finder: ${result.points.length} points, ${fps.toFixed(1)} fps on ${backend} ` +
+        `Cube finder: ${describe(result)}; ${fps.toFixed(1)} fps on ${backend} ` +
         `(box ${result.boxMs.toFixed(0)} ms, pose ${result.poseMs.toFixed(0)} ms)`;
     },
   });
