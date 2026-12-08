@@ -10,12 +10,16 @@
     "test": "npm run test:unit && npm run test:e2e",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
-    "clips:generate": "node scripts/generate-clips.mjs"
+    "clips:generate": "node scripts/generate-clips.mjs",
+    "models:convert": "uv run --script scripts/convert-models.py"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.0",
     "typescript": "^7.0.2",
     "vite": "^8.3.6",
     "vitest": "^5.1.0"
+  },
+  "dependencies": {
+    "onnxruntime-web": "1.31.1"
   }
 }

@@ -1,5 +1,6 @@
 import { mountCalibration } from "./calibrationUi";
 import { chooseSource } from "./chooseSource";
+import { mountFinderSpeed } from "./finderSpeedUi";
 import { startFeed } from "./startFeed";
 
 const video = document.querySelector<HTMLVideoElement>("#feed")!;
@@ -13,4 +14,10 @@ mountCalibration({
   prompt: document.querySelector<HTMLElement>("#calibration-prompt")!,
   notice: document.querySelector<HTMLElement>("#calibration-notice")!,
   swatches: [...document.querySelectorAll<HTMLElement>("[data-slot]")],
+});
+
+const finderStart = document.querySelector<HTMLButtonElement>("#finder-start")!;
+finderStart.addEventListener("click", () => {
+  finderStart.disabled = true;
+  void mountFinderSpeed(video, document.querySelector<HTMLElement>("#finder-speed")!);
 });
