@@ -5,7 +5,8 @@ video { width: 100%; background: #000; border-radius: 8px; }
 .move-log h2 { margin-top: 0; }
 .move-log ol { font-family: ui-monospace, monospace; padding-left: 1.5rem; }
 .empty { color: #888; }
-#status { color: #aaa; }
+#status, #finder-speed { color: #aaa; }
+#finder-speed[data-state="error"] { color: #f5a623; }
 @media (max-width: 700px) { main { grid-template-columns: 1fr; } }
 .stage { position: relative; }
 .stage video { display: block; }
