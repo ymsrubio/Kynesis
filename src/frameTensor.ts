@@ -1,18 +1,20 @@
-/** Where a frame lands inside a square model input after scaling it to fit without stretching. */
-export interface Letterbox {
-  readonly scale: number;
+/** A square part of the video frame, in frame pixels, that a model looks at. It may reach past the frame's edges. */
+export interface Region {
   readonly x: number;
   readonly y: number;
-  readonly width: number;
-  readonly height: number;
+  readonly side: number;
 }
 
-/** Scales a `srcW` x `srcH` frame to fit a `size` square, centred, leaving bars on the short side. */
-export function letterbox(srcW: number, srcH: number, size: number): Letterbox {
-  const scale = Math.min(size / srcW, size / srcH);
-  const width = Math.round(srcW * scale);
-  const height = Math.round(srcH * scale);
-  return { scale, x: Math.floor((size - width) / 2), y: Math.floor((size - height) / 2), width, height };
+/** The square around the whole frame, centred, so the frame fits without stretching. */
+export function wholeFrame(width: number, height: number): Region {
+  const side = Math.max(width, height);
+  return { x: (width - side) / 2, y: (height - side) / 2, side };
+}
+
+/** Where a point at (`px`, `py`) in a `size` px model input showing `region` sits in the video frame. */
+export function inFrame(region: Region, size: number, px: number, py: number): { x: number; y: number } {
+  const scale = region.side / size;
+  return { x: region.x + px * scale, y: region.y + py * scale };
 }
 
 /** RGBA pixels to the model's input layout: a red plane, then green, then blue, each scaled to 0..1. */
@@ -27,17 +29,17 @@ export function rgbaToTensor(rgba: ArrayLike<number>): Float32Array {
   return out;
 }
 
-/** Grey the models were trained with in the letterbox bars. */
+/** Grey the models were trained with where the picture has no content. */
 const PAD = "rgb(114,114,114)";
 
-/** Draws the current video frame letterboxed into a `size` square and returns it as model input. */
-export function frameToTensor(video: HTMLVideoElement, canvas: HTMLCanvasElement, size: number): Float32Array {
+/** Draws `region` of the current video frame into a `size` square, grey past the frame's edges, and returns it as model input. */
+export function regionToTensor(video: HTMLVideoElement, canvas: HTMLCanvasElement, region: Region, size: number): Float32Array {
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
-  const box = letterbox(video.videoWidth, video.videoHeight, size);
+  const scale = size / region.side;
   ctx.fillStyle = PAD;
   ctx.fillRect(0, 0, size, size);
-  ctx.drawImage(video, box.x, box.y, box.width, box.height);
+  ctx.drawImage(video, -region.x * scale, -region.y * scale, video.videoWidth * scale, video.videoHeight * scale);
   return rgbaToTensor(ctx.getImageData(0, 0, size, size).data);
 }

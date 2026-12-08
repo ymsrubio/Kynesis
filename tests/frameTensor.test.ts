@@ -1,13 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { letterbox, rgbaToTensor } from "../src/frameTensor";
+import { inFrame, rgbaToTensor, wholeFrame } from "../src/frameTensor";
 
-describe("letterbox", () => {
-  it("fits a wide frame into the square, centred top to bottom", () => {
-    expect(letterbox(1280, 720, 640)).toEqual({ scale: 0.5, x: 0, y: 140, width: 640, height: 360 });
+describe("wholeFrame", () => {
+  it("is the square around a wide frame, reaching above and below it equally", () => {
+    expect(wholeFrame(1280, 720)).toEqual({ x: 0, y: -280, side: 1280 });
   });
 
-  it("fits a tall frame into the square, centred left to right", () => {
-    expect(letterbox(720, 1440, 288)).toEqual({ scale: 0.2, x: 72, y: 0, width: 144, height: 288 });
+  it("is the square around a tall frame, reaching left and right of it equally", () => {
+    expect(wholeFrame(720, 1440)).toEqual({ x: -360, y: 0, side: 1440 });
+  });
+});
+
+describe("inFrame", () => {
+  it("maps a point in a model's input back to the video frame", () => {
+    const region = { x: 100, y: 50, side: 200 }; // a 200 px square seen by a 400 px model input
+    expect(inFrame(region, 400, 0, 0)).toEqual({ x: 100, y: 50 });
+    expect(inFrame(region, 400, 400, 200)).toEqual({ x: 300, y: 150 });
   });
 });
 
