@@ -1,7 +1,8 @@
 // Renders the synthetic clips in public/clips/, recorded from a canvas with MediaRecorder inside
 // Chromium (no ffmpeg needed). Run: npm run clips:generate
 //   test-pattern.webm  a moving color-block pattern (scaffold smoke test)
-//   cube-faces.webm    a Speedcube face held inside the guide, one face after another (white, green, red, blue, orange, yellow),
+//   cube-faces.webm    a solved Speedcube's faces held toward the camera, one after another (white, green, red, blue, orange, yellow),
+//                      the white center carrying a sky-blue logo,
 //                      each held ~1.3s after a ~0.5s slide-in, with mild lighting drift and sensor noise
 // The picture is deterministic (seeded noise, fixed lighting per face); the WebM bytes can differ
 // run to run because MediaRecorder encodes in real time.
@@ -76,12 +77,8 @@ write(
       t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
-    // Non-center stickers are other colors, so only the center sticker identifies the face.
-    const others = (face) => {
-      const pool = ORDER.filter((f) => f !== face);
-      return Array.from({ length: 9 }, (_, i) => (i === 4 ? face : pool[Math.floor(rand() * pool.length)]));
-    };
-    const stickers = Object.fromEntries(ORDER.map((f) => [f, others(f)]));
+    // A solved cube, as Calibration needs. The white center carries a logo, as on most speedcubes.
+    const LOGO = [120, 190, 230];
     const guide = H * 0.6, cell = guide / 3, gap = 4;
     const shade = (face, rgb) => {
       const [k, tint] = LIGHT[face];
@@ -99,11 +96,19 @@ write(
       const y0 = (H - guide) / 2;
       ctx.fillStyle = "#050505";
       ctx.fillRect(x0 - 4, y0 - 4, guide + 8, guide + 8);
-      stickers[face].forEach((s, i) => {
-        const c = shade(face, STANDARD[s]);
+      for (let i = 0; i < 9; i++) {
+        const c = shade(face, STANDARD[face]);
+        const x = x0 + (i % 3) * cell + gap / 2, y = y0 + Math.floor(i / 3) * cell + gap / 2;
         ctx.fillStyle = `rgb(${c[0]},${c[1]},${c[2]})`;
-        ctx.fillRect(x0 + (i % 3) * cell + gap / 2, y0 + Math.floor(i / 3) * cell + gap / 2, cell - gap, cell - gap);
-      });
+        ctx.fillRect(x, y, cell - gap, cell - gap);
+        if (i === 4 && face === "U") {
+          const l = shade(face, LOGO);
+          ctx.fillStyle = `rgb(${l[0]},${l[1]},${l[2]})`;
+          ctx.beginPath();
+          ctx.arc(x + (cell - gap) / 2, y + (cell - gap) / 2, (cell - gap) * 0.35, 0, 2 * Math.PI);
+          ctx.fill();
+        }
+      }
       // Sensor noise on the whole frame.
       const img = ctx.getImageData(0, 0, W, H);
       for (let i = 0; i < img.data.length; i += 4) {

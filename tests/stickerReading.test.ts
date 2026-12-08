@@ -5,7 +5,7 @@ import { stickerIndex, STICKER_COUNT } from "../src/cube";
 import { buildSighting, type Sighting, type StickerColor } from "../src/sighting";
 import type { Frame } from "../src/stickerColor";
 import { readStickers, toObservation } from "../src/stickerReading";
-import { render, stickerCorners, type Camera, type Color, type Scene } from "./sightingFixtures";
+import { paintFrame, render, type Camera, type Color, type Scene } from "./sightingFixtures";
 
 const RGB: Record<Color, Rgb> = {
   white: [240, 240, 235],
@@ -24,32 +24,6 @@ const LEARNED: LearnedColors = {
 const FRONT: Camera = { at: [0, 0, -12] };
 const ABOVE_LEFT: Camera = { at: [5, 6, -10] };
 
-/** Paints each visible sticker's whole square in its color on a gray 640x480 frame, as the renderer places it. */
-function paint(camera: Camera, colorOf = (s: Scene["stickers"][number]) => RGB[s.color]): Frame {
-  const width = 640, height = 480;
-  const data = new Uint8ClampedArray(width * height * 4).fill(90);
-  for (const s of render(camera).stickers) {
-    const quad = stickerCorners(camera, s.face, s.row, s.col);
-    const inside = (x: number, y: number) =>
-      quad.every((a, i) => {
-        const b = quad[(i + 1) % 4];
-        return (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x) >= 0;
-      }) ||
-      quad.every((a, i) => {
-        const b = quad[(i + 1) % 4];
-        return (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x) <= 0;
-      });
-    const [r, g, b] = colorOf(s);
-    const xs = quad.map((p) => p.x), ys = quad.map((p) => p.y);
-    for (let y = Math.max(0, Math.floor(Math.min(...ys))); y < Math.min(height, Math.max(...ys)); y++) {
-      for (let x = Math.max(0, Math.floor(Math.min(...xs))); x < Math.min(width, Math.max(...xs)); x++) {
-        if (inside(x + 0.5, y + 0.5)) data.set([r, g, b, 255], (y * width + x) * 4);
-      }
-    }
-  }
-  return { data, width, height };
-}
-
 /** Each read sticker as face/row/col -> its color name through the learned classes, or "hidden". */
 const named = (sighting: Sighting, frame: Frame) =>
   Object.fromEntries(
@@ -63,19 +37,19 @@ const truth = (scene: Scene, faces: string) =>
 describe("readStickers", () => {
   it("matches every sticker of a face to the calibrated color it shows", () => {
     const scene = render(FRONT);
-    expect(named(buildSighting(scene.points), paint(FRONT))).toEqual(truth(scene, "B"));
+    expect(named(buildSighting(scene.points), paintFrame(FRONT, (s) => RGB[s.color]))).toEqual(truth(scene, "B"));
   });
 
   it("reads every face in view, each in its own orientation", () => {
     const scene = render(ABOVE_LEFT);
     const sighting = buildSighting(scene.points);
-    expect(named(sighting, paint(ABOVE_LEFT))).toEqual(truth(scene, sighting.faces.map((f) => f.face).join("")));
+    expect(named(sighting, paintFrame(ABOVE_LEFT, (s) => RGB[s.color]))).toEqual(truth(scene, sighting.faces.map((f) => f.face).join("")));
   });
 
   it("reads the colors in the frame, not the model's, so the cube can change between model runs", () => {
     const scene = render(FRONT);
     const sighting = buildSighting(scene.points);
-    const turned = paint(FRONT, () => RGB.blue); // the frame now shows blue everywhere; the model has not run again
+    const turned = paintFrame(FRONT, () => RGB.blue); // the frame now shows blue everywhere; the model has not run again
     expect(Object.values(named(sighting, turned))).toEqual(Array(9).fill("blue"));
   });
 
@@ -86,14 +60,14 @@ describe("readStickers", () => {
     const covered: Sighting = {
       faces: [{ ...b, stickers: b.stickers.map((s, i) => (i === 0 ? { row: s.row, col: s.col, x: s.x, y: s.y, seen: false } : s)) }],
     };
-    const read = named(covered, paint(FRONT));
+    const read = named(covered, paintFrame(FRONT, (s) => RGB[s.color]));
     expect(read.B00).toBe("hidden");
     expect(Object.values(read).filter((c) => c === "hidden")).toHaveLength(1);
   });
 
   it("agrees with the model where the model named the color the calibration learned", () => {
     const scene = render(FRONT);
-    const read = readStickers(buildSighting(scene.points), paint(FRONT), LEARNED);
+    const read = readStickers(buildSighting(scene.points), paintFrame(FRONT, (s) => RGB[s.color]), LEARNED);
     expect(read.faces[0].stickers.every((s) => s.seen && s.agrees)).toBe(true);
   });
 
@@ -101,7 +75,7 @@ describe("readStickers", () => {
     const scene = render(FRONT);
     const sighting = buildSighting(scene.points);
     // The frame shows the top-left sticker orange; the model, on its last run, called it something else.
-    const frame = paint(FRONT, (s) => (s.row === 0 && s.col === 0 ? RGB.orange : RGB[s.color]));
+    const frame = paintFrame(FRONT, (s) => (s.row === 0 && s.col === 0 ? RGB.orange : RGB[s.color]));
     const truthTopLeft = scene.stickers.find((s) => s.face === "B" && s.row === 0 && s.col === 0)!.color;
     const s = readStickers(sighting, frame, LEARNED).faces[0].stickers[0];
     expect(s.seen && ORDER[s.color]).toBe("orange");
@@ -117,14 +91,15 @@ describe("readStickers", () => {
 });
 
 describe("toObservation", () => {
-  it("puts each read sticker at its cube.ts index and leaves every other one null", () => {
+  it("puts each read outer sticker at its cube.ts index and leaves every other one null, centers included", () => {
     const scene = render(ABOVE_LEFT);
     const sighting = buildSighting(scene.points);
-    const obs = toObservation(readStickers(sighting, paint(ABOVE_LEFT), LEARNED));
+    const obs = toObservation(readStickers(sighting, paintFrame(ABOVE_LEFT, (s) => RGB[s.color]), LEARNED));
     expect(obs).toHaveLength(STICKER_COUNT);
     const inView = new Set<number>();
     for (const s of scene.stickers) {
       if (!sighting.faces.some((f) => f.face === s.face)) continue;
+      if (s.row === 1 && s.col === 1) continue;
       const i = stickerIndex(s.face, s.row, s.col);
       inView.add(i);
       expect(ORDER[obs[i]!]).toBe(s.color);
@@ -136,6 +111,6 @@ describe("toObservation", () => {
     const scene = render(FRONT);
     const b = buildSighting(scene.points).faces[0];
     const covered: Sighting = { faces: [{ ...b, stickers: b.stickers.map((s) => ({ row: s.row, col: s.col, x: s.x, y: s.y, seen: false })) }] };
-    expect(toObservation(readStickers(covered, paint(FRONT), LEARNED)).every((c) => c === null)).toBe(true);
+    expect(toObservation(readStickers(covered, paintFrame(FRONT, (s) => RGB[s.color]), LEARNED)).every((c) => c === null)).toBe(true);
   });
 });

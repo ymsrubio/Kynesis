@@ -53,9 +53,15 @@ export function readStickers(sighting: Sighting, frame: Frame, learned: LearnedC
   };
 }
 
-/** The reading as the move engine takes it: 54 stickers in cube.ts order, null wherever not seen. */
+/**
+ * The reading as the move engine takes it: 54 stickers in cube.ts order, null wherever not seen.
+ * Centers are always null: a Face turn never moves them, so the engine needs none, and a logo on a
+ * center (most cubes have one) would read as the wrong color and make no turn fit.
+ */
 export function toObservation(reading: StickerReading): Observation {
   const out: (ColorClass | null)[] = Array(STICKER_COUNT).fill(null);
-  for (const f of reading.faces) for (const s of f.stickers) if (s.seen) out[stickerIndex(f.face, s.row, s.col)] = s.color;
+  for (const f of reading.faces) {
+    for (const s of f.stickers) if (s.seen && !(s.row === 1 && s.col === 1)) out[stickerIndex(f.face, s.row, s.col)] = s.color;
+  }
   return out;
 }

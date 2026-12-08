@@ -11,7 +11,8 @@ import { grabFrame } from "./videoFrame";
  * slower than the video, so colors are read at the last known places between its runs) and shows it.
  *
  * The overlay's data-observation attribute holds the reading as the move engine takes it: 54
- * characters in cube.ts order, the color class 0-5 or "." for a sticker not seen. data-disagree
+ * characters in cube.ts order, the color class 0-5 or "." for a sticker not seen (and for every
+ * center, which the move engine never needs). data-disagree
  * counts the stickers where the model named another color; data-reads counts frames read.
  */
 export function mountLiveReading(video: HTMLVideoElement, overlay: HTMLCanvasElement, finder: FinderRunner): void {

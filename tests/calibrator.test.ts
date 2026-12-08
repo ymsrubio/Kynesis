@@ -11,12 +11,13 @@ type C = ReturnType<typeof createCalibrator>;
 /** Feeds one reading per Cube finder run, carrying on the clock from the last one. */
 function clock() {
   let t = 0;
-  const push = (c: C, center: Rgb | null) => c.push({ center, time: (t += RUN_MS) });
+  const push = (c: C, rgb: Rgb | null) => c.push({ face: rgb ? solved(rgb) : { kind: "none" }, time: (t += RUN_MS) });
   const hold = (c: C, center: Rgb | null, ms = STEADY_MS + RUN_MS) => {
     for (let i = 0; i < Math.ceil(ms / RUN_MS); i++) push(c, center);
   };
   return { push, hold };
 }
+const solved = (rgb: Rgb, name: StickerColor | null = null) => ({ kind: "solved", rgb, name }) as const;
 const wobble = (rgb: Rgb, i: number): Rgb => [rgb[0] + (i % 3) - 1, rgb[1] - (i % 2), rgb[2] + (i % 3)];
 
 describe("Calibrator", () => {
@@ -41,10 +42,10 @@ describe("Calibrator", () => {
 
   it("needs a few readings, however slowly the Cube finder runs", () => {
     const c = createCalibrator();
-    c.push({ center: COLORS[0], time: 0 });
-    c.push({ center: COLORS[0], time: 5000 });
+    c.push({ face: solved(COLORS[0]), time: 0 });
+    c.push({ face: solved(COLORS[0]), time: 5000 });
     expect(c.state.captured).toHaveLength(0);
-    c.push({ center: COLORS[0], time: 5100 });
+    c.push({ face: solved(COLORS[0]), time: 5100 });
     expect(c.state.captured).toHaveLength(1);
   });
 
@@ -94,6 +95,14 @@ describe("Calibrator", () => {
     expect(c.state.notice).toBe("no-face");
   });
 
+  it("says so when the face is not solved, and captures nothing", () => {
+    const c = createCalibrator();
+    let t = 0;
+    for (let i = 0; i < 10; i++) c.push({ face: { kind: "mixed" }, time: (t += RUN_MS) });
+    expect(c.state.captured).toHaveLength(0);
+    expect(c.state.notice).toBe("not-solved");
+  });
+
   it("needs a full steady wait after losing sight of the face", () => {
     const c = createCalibrator();
     const { push, hold } = clock();
@@ -122,7 +131,7 @@ describe("Calibrator", () => {
   it("learns the model's name for each color, as the model named it most while the face was held", () => {
     const c = createCalibrator();
     let t = 0;
-    const push = (center: Rgb, name: StickerColor | null) => c.push({ center, name, time: (t += RUN_MS) });
+    const push = (rgb: Rgb, name: StickerColor | null) => c.push({ face: solved(rgb, name), time: (t += RUN_MS) });
     for (const name of ["red", "orange", "red", "red"] as const) push(COLORS[2], name);
     for (let i = 0; i < 4; i++) push(COLORS[0], "white");
     expect(c.state.names).toEqual(["red", "white"]);

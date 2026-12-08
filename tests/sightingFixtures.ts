@@ -1,5 +1,7 @@
 import type { Face } from "../src/cube";
+import type { Rgb } from "../src/calibration";
 import type { CubePoint, PointLabel } from "../src/modelOutput";
+import type { Frame } from "../src/stickerColor";
 
 // A tiny renderer: places a 3x3 cube in 3D (x to the cuber's R, y to U, z to F, as in cube.ts) and
 // projects the points the model would mark, through a pinhole camera.
@@ -90,4 +92,30 @@ export function render(camera: Camera): Scene {
     }
   }
   return { points, stickers };
+}
+
+/** Paints each visible sticker's whole square in its color on a gray 640x480 frame, as the renderer places it. */
+export function paintFrame(camera: Camera, colorOf: (s: Scene["stickers"][number]) => Rgb): Frame {
+  const width = 640, height = 480;
+  const data = new Uint8ClampedArray(width * height * 4).fill(90);
+  for (const s of render(camera).stickers) {
+    const quad = stickerCorners(camera, s.face, s.row, s.col);
+    const inside = (x: number, y: number) =>
+      quad.every((a, i) => {
+        const b = quad[(i + 1) % 4];
+        return (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x) >= 0;
+      }) ||
+      quad.every((a, i) => {
+        const b = quad[(i + 1) % 4];
+        return (b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x) <= 0;
+      });
+    const [r, g, b] = colorOf(s);
+    const xs = quad.map((p) => p.x), ys = quad.map((p) => p.y);
+    for (let y = Math.max(0, Math.floor(Math.min(...ys))); y < Math.min(height, Math.max(...ys)); y++) {
+      for (let x = Math.max(0, Math.floor(Math.min(...xs))); x < Math.min(width, Math.max(...xs)); x++) {
+        if (inside(x + 0.5, y + 0.5)) data.set([r, g, b, 255], (y * width + x) * 4);
+      }
+    }
+  }
+  return { data, width, height };
 }
