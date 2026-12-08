@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { applyMove, FACE_TURNS, FACES, solvedCube, stickerIndex, STICKER_COUNT, type CubeState, type FaceTurn } from "../src/cube";
-import { CAMERA_VIEW, findMove, lookAlikes, observe, type Finding, type Observation } from "../src/findMove";
+import { applyMove, applyMoves, FACE_TURNS, FACES, solvedCube, stickerIndex, STICKER_COUNT, type CubeState, type FaceTurn } from "../src/cube";
+import { CAMERA_VIEW, findMove, findTwoMoves, lookAlikes, observe, type Finding, type Observation } from "../src/findMove";
 import { scrambled } from "./cubeFixtures";
 
 const cameraView = (cube: CubeState) => observe(cube, CAMERA_VIEW);
@@ -132,5 +132,33 @@ describe("observe", () => {
         const at = stickerIndex(face, Math.floor(i / 3), i % 3);
         expect(seen[at]).toBe(face === "U" || face === "B" ? cube[at] : null);
       }
+  });
+});
+
+describe("findTwoMoves", () => {
+  const pairs = FACE_TURNS.flatMap((a) => FACE_TURNS.filter((b) => b[0] !== a[0]).map((b): [FaceTurn, FaceTurn] => [a, b]));
+
+  it("finds two quick turns in a row, or says it can't tell, never naming the wrong pair", () => {
+    let found = 0;
+    for (const cube of starts.slice(0, 6))
+      for (const [a, b] of pairs) {
+        const real = applyMoves(cube, [a, b]);
+        const result = findTwoMoves(observe(cube), cameraView(real));
+        if (result.kind === "moves") {
+          found++;
+          // Turns of opposite faces can't be put in order (U D = D U), but they leave the same cube.
+          expect(applyMoves(cube, result.moves)).toEqual(real);
+        } else expect(result.kind).toBe("ambiguous");
+      }
+    expect(found / (6 * pairs.length)).toBeGreaterThan(0.6);
+  });
+
+  it("finds the pair on a solved cube too", () => {
+    expect(findTwoMoves(observe(solvedCube()), cameraView(applyMoves(solvedCube(), ["R", "U"])))).toEqual({ kind: "moves", moves: ["R", "U"] });
+  });
+
+  it("is unexplained when no two turns fit", () => {
+    const cube = scrambled(3);
+    expect(findTwoMoves(observe(cube), cameraView(applyMoves(cube, ["R", "U", "R'", "U'"])))).toEqual({ kind: "unexplained" });
   });
 });

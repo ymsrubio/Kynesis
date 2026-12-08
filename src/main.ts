@@ -2,6 +2,7 @@ import { mountCalibration } from "./calibrationUi";
 import { chooseSource } from "./chooseSource";
 import { createFinderRunner } from "./finderUi";
 import { mountLiveReading } from "./liveReading";
+import { mountMoveLog } from "./moveLogUi";
 import { startFeed } from "./startFeed";
 
 const video = document.querySelector<HTMLVideoElement>("#feed")!;
@@ -14,7 +15,12 @@ const finder = createFinderRunner({
   button: document.querySelector<HTMLButtonElement>("#finder-start")!,
   readout: document.querySelector<HTMLElement>("#finder-speed")!,
 });
-mountLiveReading(video, document.querySelector<HTMLCanvasElement>("#finder-overlay")!, finder);
+const moveLog = mountMoveLog({
+  list: document.querySelector<HTMLOListElement>("#moves")!,
+  empty: document.querySelector<HTMLElement>("#moves-empty")!,
+  status: document.querySelector<HTMLElement>("#moves-status")!,
+});
+mountLiveReading(video, document.querySelector<HTMLCanvasElement>("#finder-overlay")!, finder, moveLog);
 
 mountCalibration(
   {

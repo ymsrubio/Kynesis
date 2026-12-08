@@ -31,6 +31,7 @@ test.describe("playing a recorded clip", () => {
     expect(log!.x).toBeGreaterThanOrEqual(feed!.x + feed!.width - 1);
     await expect(page.getByTestId("move-log").locator("li")).toHaveCount(0);
     await expect(page.getByText("No moves yet")).toBeVisible();
+    await expect(page.locator("#moves-status")).toHaveText(/Calibrate first/);
   });
 
   test("sends no requests to any other host", async ({ page }) => {

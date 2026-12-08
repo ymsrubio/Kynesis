@@ -39,12 +39,41 @@ const EXPLANATIONS: readonly [Explanation, readonly number[]][] = [
  * turns into view comes from a face the camera can't see, and only a remembered cube knows its color.
  */
 export function findMove(before: Observation, after: Observation): Finding {
-  const fits = EXPLANATIONS.filter(([, from]) =>
-    after.every((color, j) => color === null || before[from[j]] === null || before[from[j]] === color),
-  ).map(([name]) => name);
+  const fits = EXPLANATIONS.filter(([, from]) => fitsChange(before, after, from)).map(([name]) => name);
   if (fits.length === 0) return { kind: "unexplained" };
   if (fits.length > 1) return { kind: "ambiguous", candidates: fits };
   return fits[0] === "still" ? { kind: "still" } : { kind: "move", move: fits[0] };
+}
+
+/** Whether every sticker seen in `after` matches the one it came from (`from[j]`), wherever that one was seen in `before`. */
+const fitsChange = (before: Observation, after: Observation, from: readonly number[]) =>
+  after.every((color, j) => color === null || before[from[j]] === null || before[from[j]] === color);
+
+export type PairFinding =
+  | { readonly kind: "moves"; readonly moves: readonly [FaceTurn, FaceTurn] }
+  /** Pairs that leave different cubes both fit what was visible. */
+  | { readonly kind: "ambiguous" }
+  | { readonly kind: "unexplained" };
+
+/** Every pair of turns of two different layers (two turns of one layer are one turn), with where each sticker came from. */
+const PAIRS: readonly [readonly [FaceTurn, FaceTurn], readonly number[]][] = FACE_TURNS.flatMap((a) =>
+  FACE_TURNS.filter((b) => b[0] !== a[0]).map((b): [readonly [FaceTurn, FaceTurn], readonly number[]] => {
+    const [fromA, fromB] = [sourcesOf(a), sourcesOf(b)];
+    return [[a, b], fromB.map((i) => fromA[i])];
+  }),
+);
+
+/**
+ * Which two Face turns, one right after the other, turn `before` into `after`: for when the cuber
+ * turned twice without holding still in between, so `findMove` found no single turn. Answers only
+ * when every pair that fits leaves the same cube. Turns of opposite faces (U and D) leave the same
+ * cube in either order, so their order is a guess; any other pair is told apart.
+ */
+export function findTwoMoves(before: Observation, after: Observation): PairFinding {
+  const fits = PAIRS.filter(([, from]) => fitsChange(before, after, from));
+  if (fits.length === 0) return { kind: "unexplained" };
+  const [[moves, first]] = fits;
+  return fits.every(([, from]) => from.every((i, j) => i === first[j])) ? { kind: "moves", moves } : { kind: "ambiguous" };
 }
 
 /** The cube as seen with only `faces` in view (all of it by default). */
