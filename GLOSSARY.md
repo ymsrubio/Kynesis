@@ -39,7 +39,7 @@ The running list of **Moves** Kynesis has recognised, written in standard cube n
 _Avoid_: History, transcript, solution
 
 **Calibration**:
-The step where the cuber shows each face of their **Speedcube** to the camera once, so Kynesis learns how that cube's sticker colors look in the current lighting.
+The step where the cuber turns each face of their **Speedcube** toward the camera once, so Kynesis learns how that cube's sticker colors look in the current lighting. It reads the center **Sticker** of the face toward the camera, where the **Cube finder** says it is.
 _Avoid_: Setup, scan
 
 **Sticker**:
@@ -47,7 +47,7 @@ One colored tile on a face of a **Speedcube**. Kynesis reads each visible sticke
 _Avoid_: Facelet, tile
 
 **Guide**:
-The on-screen outline that showed the cuber where to hold the **Speedcube**, so Kynesis could read fixed places in the frame instead of searching for the cube. Being retired: the **Cube finder** finds the cube anywhere in the frame, so the cuber no longer holds it in a fixed place (ADR 0004).
+The on-screen outline that showed the cuber where to hold the **Speedcube**, so Kynesis could read fixed places in the frame instead of searching for the cube. Retired: the **Cube finder** finds the cube anywhere in the frame, so the cuber no longer holds it in a fixed place, and **Calibration** reads the face toward the camera (ADR 0004).
 _Avoid_: Target box, outline
 
 **Cube finder**:
