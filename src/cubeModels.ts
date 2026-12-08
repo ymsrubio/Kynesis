@@ -1,6 +1,5 @@
 import type * as Ort from "onnxruntime-web/webgpu";
 import type { Backend } from "./backend";
-import { frameToTensor } from "./frameTensor";
 import { fetchModel, openModelCache } from "./modelCache";
 
 /** The converted models (scripts/convert-models.py) and the square input size each was exported at. */
@@ -11,20 +10,18 @@ export const MODEL_FILES = {
   pose: { url: "/models/cube-pose.onnx", size: 288 },
 } as const;
 
-/** What one run of both models returned, and how long each took. */
-export interface ModelRun {
-  /** Raw box-model output, shape [1, 5, 8400]: x, y, w, h, cube score per candidate. */
-  readonly box: Float32Array;
-  /** Raw pose-model output, shape [1, 16, 1701]: x, y, w, h, 9 class scores, keypoint x, y, visibility. */
-  readonly pose: Float32Array;
-  readonly boxMs: number;
-  readonly poseMs: number;
+/** One model run's raw output and how long it took. */
+export interface ModelOutput {
+  readonly data: Float32Array;
+  readonly ms: number;
 }
 
 export interface CubeModels {
   readonly backend: Backend;
-  /** Runs both models on the video's current frame. */
-  run(video: HTMLVideoElement): Promise<ModelRun>;
+  /** Box model on a 640 px input; output [1, 5, 8400]: x, y, w, h, cube score per candidate. */
+  runBox(input: Float32Array): Promise<ModelOutput>;
+  /** Pose model on a 288 px input; output [1, 16, 1701]: x, y, w, h, 9 class scores, keypoint x, y, visibility. */
+  runPose(input: Float32Array): Promise<ModelOutput>;
 }
 
 async function runModel(ort: typeof Ort, session: Ort.InferenceSession, input: Float32Array, size: number) {
@@ -48,22 +45,21 @@ export async function loadCubeModels(order: readonly Backend[]): Promise<CubeMod
   ]);
   let lastError: unknown = new Error("No backend to try");
   for (const backend of order) {
+    let box: Ort.InferenceSession | null = null;
     try {
       const options: Ort.InferenceSession.SessionOptions = { executionProviders: [backend] };
-      const box = await ort.InferenceSession.create(new Uint8Array(boxBytes), options);
+      box = await ort.InferenceSession.create(new Uint8Array(boxBytes), options);
       const pose = await ort.InferenceSession.create(new Uint8Array(poseBytes), options);
-      const canvas = document.createElement("canvas");
+      const boxSession = box;
       return {
         backend,
-        async run(video) {
-          const b = await runModel(ort, box, frameToTensor(video, canvas, MODEL_FILES.box.size), MODEL_FILES.box.size);
-          // Until the box is decoded (next step), the pose model sees the whole frame rather than a crop around the cube.
-          const p = await runModel(ort, pose, frameToTensor(video, canvas, MODEL_FILES.pose.size), MODEL_FILES.pose.size);
-          return { box: b.data, pose: p.data, boxMs: b.ms, poseMs: p.ms };
-        },
+        runBox: (input) => runModel(ort, boxSession, input, MODEL_FILES.box.size),
+        runPose: (input) => runModel(ort, pose, input, MODEL_FILES.pose.size),
       };
     } catch (err) {
       lastError = err;
+      // Free the box model's memory on this backend before trying the next.
+      await box?.release().catch(() => undefined);
     }
   }
   throw lastError;
