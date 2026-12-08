@@ -15,21 +15,21 @@
         </div>
         <p id="status" role="status">Starting…</p>
         <p><button id="finder-start" type="button">Start the Cube finder</button> <span id="finder-speed" role="status"></span></p>
-        <p class="legend" aria-label="Cube finder marks">Each face: outline and grid, its name (U, B, R, L), a dot per sticker filled with its color, or pink and hollow when hidden. After calibration, each dot shows the color read live from the video, numbered like the six colors under Calibration; a thick amber ring means the model named a different color there. Small marks: the model's raw corners (▢), edges (◇) and inner junctions (＋).</p>
+        <p class="legend" aria-label="Cube finder marks">Each face: outline and grid, its name (U, B, R, L), a dot per sticker filled with its color, or pink and hollow when hidden. After calibration, each dot shows the color read live from the video, lettered like the six colors under Calibration (W white, Y yellow, G green, B blue, R red, O orange); a thick amber ring means the model named a different color there. Small marks: the model's raw corners (▢), edges (◇) and inner junctions (＋).</p>
       </section>
       <aside>
       <section class="calibration" aria-label="Calibration">
         <h2>Calibration</h2>
-        <p id="calibration-prompt" role="status">Solve your cube, start calibration, then show each face to the camera, one at a time.</p>
+        <p id="calibration-prompt" role="status">Solve your cube, start calibration, then show each face to the camera when Kynesis asks for its color.</p>
         <p id="calibration-notice" role="alert" class="notice"></p>
         <button id="calibrate" type="button">Start calibration</button>
         <ul class="swatches">
-          <li data-slot="0" aria-label="Color 1">1</li>
-          <li data-slot="1" aria-label="Color 2">2</li>
-          <li data-slot="2" aria-label="Color 3">3</li>
-          <li data-slot="3" aria-label="Color 4">4</li>
-          <li data-slot="4" aria-label="Color 5">5</li>
-          <li data-slot="5" aria-label="Color 6">6</li>
+          <li data-slot="0" aria-label="White" style="border-color: #f4f4f4">W</li>
+          <li data-slot="1" aria-label="Yellow" style="border-color: #ffd500">Y</li>
+          <li data-slot="2" aria-label="Green" style="border-color: #009e60">G</li>
+          <li data-slot="3" aria-label="Blue" style="border-color: #0051ba">B</li>
+          <li data-slot="4" aria-label="Red" style="border-color: #c41e3a">R</li>
+          <li data-slot="5" aria-label="Orange" style="border-color: #ff5800">O</li>
         </ul>
       </section>
       <section class="move-log" aria-label="Move log">

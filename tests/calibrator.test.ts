@@ -1,9 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { classify, rgbToLab, type Rgb } from "../src/calibration";
-import { createCalibrator, STEADY_MS } from "../src/calibrator";
+import { createCalibrator, OVERRIDE_MS, STEADY_MS } from "../src/calibrator";
 import type { StickerColor } from "../src/sighting";
+import { CLASS_COLORS } from "../src/standardColors";
 
-const COLORS: Rgb[] = [[240, 240, 235], [10, 150, 90], [190, 30, 50], [10, 80, 180], [250, 90, 10], [250, 210, 20]];
+const RGB: Record<StickerColor, Rgb> = {
+  white: [240, 240, 235],
+  yellow: [250, 210, 20],
+  green: [10, 150, 90],
+  blue: [10, 80, 180],
+  red: [190, 30, 50],
+  orange: [250, 90, 10],
+};
+/** In the order Calibration asks for them. */
+const COLORS: Rgb[] = CLASS_COLORS.map((c) => RGB[c]);
 /** The Cube finder runs at 5 to 30 runs a second depending on the device; tests use a slow 5. */
 const RUN_MS = 200;
 type C = ReturnType<typeof createCalibrator>;
@@ -11,9 +21,10 @@ type C = ReturnType<typeof createCalibrator>;
 /** Feeds one reading per Cube finder run, carrying on the clock from the last one. */
 function clock() {
   let t = 0;
-  const push = (c: C, rgb: Rgb | null) => c.push({ face: rgb ? solved(rgb) : { kind: "none" }, time: (t += RUN_MS) });
-  const hold = (c: C, center: Rgb | null, ms = STEADY_MS + RUN_MS) => {
-    for (let i = 0; i < Math.ceil(ms / RUN_MS); i++) push(c, center);
+  const push = (c: C, rgb: Rgb | null, name: StickerColor | null = null) =>
+    c.push({ face: rgb ? solved(rgb, name) : { kind: "none" }, time: (t += RUN_MS) });
+  const hold = (c: C, center: Rgb | null, ms = STEADY_MS + RUN_MS, name: StickerColor | null = null) => {
+    for (let i = 0; i < Math.ceil(ms / RUN_MS); i++) push(c, center, name);
   };
   return { push, hold };
 }
@@ -114,27 +125,72 @@ describe("Calibrator", () => {
     expect(c.state.captured).toHaveLength(1);
   });
 
-  it("finishes with six classes whatever order the colors are shown in", () => {
-    for (const order of [[0, 1, 2, 3, 4, 5], [4, 2, 5, 0, 3, 1]]) {
+  it("asks for the standard colors in a fixed order: white, yellow, green, blue, red, orange", () => {
+    expect(CLASS_COLORS).toEqual(["white", "yellow", "green", "blue", "red", "orange"]);
+  });
+
+  it("makes each color class the color it asked for, so class 0 is always white", () => {
+    const c = createCalibrator();
+    const { hold } = clock();
+    for (const name of CLASS_COLORS) {
+      expect(c.state.calibration).toBeNull();
+      hold(c, RGB[name], STEADY_MS + RUN_MS, name);
+    }
+    const cal = c.state.calibration!;
+    CLASS_COLORS.forEach((name, cls) => expect(classify(cal, RGB[name])).toBe(cls));
+    expect(cal[0].L).toBeCloseTo(rgbToLab(RGB.white).L, 3);
+  });
+
+  it("does not capture a face the model names as another color, and says what it looks like", () => {
+    const c = createCalibrator();
+    clock().hold(c, RGB.red, 4 * STEADY_MS, "red"); // asked for white
+    expect(c.state.captured).toHaveLength(0);
+    expect(c.state.notice).toBe("wrong-color");
+    expect(c.state.seen).toBe("red");
+  });
+
+  it("goes by what the model named most while the face was held", () => {
+    const c = createCalibrator();
+    const { push } = clock();
+    for (const name of ["yellow", "white", "white", "white"] as const) push(c, RGB.white, name);
+    expect(c.state.captured).toHaveLength(1);
+  });
+
+  it("captures a face the model gave no name, as it cannot say the face is wrong", () => {
+    const c = createCalibrator();
+    clock().hold(c, RGB.white, STEADY_MS + RUN_MS, null);
+    expect(c.state.captured).toHaveLength(1);
+  });
+
+  it("uses a face the model misnames anyway once it is held still OVERRIDE_MS longer, so odd light never blocks Calibration", () => {
+    const c = createCalibrator();
+    const { hold } = clock();
+    hold(c, RGB.white, STEADY_MS + OVERRIDE_MS - RUN_MS, "yellow"); // a warm lamp: the model says yellow
+    expect(c.state.captured).toHaveLength(0);
+    expect(c.state.notice).toBe("wrong-color");
+    hold(c, RGB.white, 2 * RUN_MS, "yellow");
+    expect(c.state.captured).toHaveLength(1);
+    expect(c.state.notice).toBeNull();
+  });
+
+  it("starts the wait over when the misnamed face moves or leaves the camera", () => {
+    for (const interrupt of [[40, 200, 40] as Rgb, null]) {
       const c = createCalibrator();
-      const { hold } = clock();
-      for (const i of order) {
-        expect(c.state.calibration).toBeNull();
-        hold(c, COLORS[i]);
-      }
-      const cal = c.state.calibration!;
-      order.forEach((color, cls) => expect(classify(cal, COLORS[color])).toBe(cls));
-      expect(cal[0].L).toBeCloseTo(rgbToLab(COLORS[order[0]]).L, 3);
+      const { push, hold } = clock();
+      hold(c, RGB.white, STEADY_MS + OVERRIDE_MS - RUN_MS, "yellow");
+      push(c, interrupt);
+      hold(c, RGB.white, STEADY_MS + OVERRIDE_MS - RUN_MS, "yellow");
+      expect(c.state.captured).toHaveLength(0);
     }
   });
 
-  it("learns the model's name for each color, as the model named it most while the face was held", () => {
+  it("never uses a color it already has, however long it is held", () => {
     const c = createCalibrator();
-    let t = 0;
-    const push = (rgb: Rgb, name: StickerColor | null) => c.push({ face: solved(rgb, name), time: (t += RUN_MS) });
-    for (const name of ["red", "orange", "red", "red"] as const) push(COLORS[2], name);
-    for (let i = 0; i < 4; i++) push(COLORS[0], "white");
-    expect(c.state.names).toEqual(["red", "white"]);
+    const { hold } = clock();
+    hold(c, RGB.white, STEADY_MS + RUN_MS, "white");
+    hold(c, RGB.white, STEADY_MS + 4 * OVERRIDE_MS, "white"); // asked for yellow
+    expect(c.state.captured).toHaveLength(1);
+    expect(c.state.notice).toBe("already-captured");
   });
 
   it("leaves the finished Calibration untouched by later readings", () => {

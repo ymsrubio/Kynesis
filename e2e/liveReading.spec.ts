@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { stickerIndex } from "../src/cube";
-import { calibrate, converted, holdAt, showFace, startCalibration } from "./cubeClip";
+import { classOf } from "../src/standardColors";
+import { calibrate, converted, FACE_COLORS, holdAt, showFace, startCalibration } from "./cubeClip";
 
 const overlay = (page: import("@playwright/test").Page) => page.locator("#finder-overlay");
 /** The nine B entries of the overlay's Observation string. */
@@ -21,12 +22,13 @@ test.describe("Live sticker reading, from the generated clip", () => {
 
   test("reads every outer sticker of the face toward the camera as its calibrated color, agreeing with the model", async ({ page }) => {
     await startCalibration(page);
-    await calibrate(page, [0, 1, 2, 3, 4, 5]); // so class i is face i's center color
+    await calibrate(page);
     for (const face of [2, 4, 0]) {
+      const cls = classOf(FACE_COLORS[face]);
       await showFace(page, face);
       // The clip's cube is solved: all eight outer stickers read as the face's class. The center is left out.
       await expect.poll(async () => faceB((await overlay(page).getAttribute("data-observation")) ?? ""), { timeout: 60_000 })
-        .toBe(`${face}`.repeat(4) + "." + `${face}`.repeat(4));
+        .toBe(`${cls}`.repeat(4) + "." + `${cls}`.repeat(4));
       // Until the model runs on the new face, its names are the old face's, so wait for it to catch up.
       // Face 0 is white with a logo on its center: the overlay may flag that one sticker, never more.
       await expect
@@ -39,7 +41,7 @@ test.describe("Live sticker reading, from the generated clip", () => {
 
   test("reads colors on frames where the model did not run", async ({ page }) => {
     await startCalibration(page);
-    await calibrate(page, [0, 1, 2, 3, 4, 5]);
+    await calibrate(page);
     await holdAt(page, 2 * 28 / 15 + 1.2);
     const reads = async () => Number(await overlay(page).getAttribute("data-reads"));
     const r0 = await reads();

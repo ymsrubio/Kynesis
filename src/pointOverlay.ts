@@ -1,26 +1,16 @@
-import { labToRgb } from "./calibration";
-import type { LearnedColors } from "./calibrationStore";
-import type { CubePoint, FinderResult, PointLabel, SightedFace } from "./cubeFinder";
+import { labToRgb, type Calibration } from "./calibration";
+import type { CubePoint, FinderResult, SightedFace } from "./cubeFinder";
+import { CLASS_COLORS, COLOR_FILL } from "./standardColors";
 import type { StickerReading } from "./stickerReading";
 
 /** The live colors to draw instead of the model's, once there is a Calibration. */
 export interface LiveColors {
   readonly reading: StickerReading;
-  readonly learned: LearnedColors;
+  readonly calibration: Calibration;
 }
 
 const hex = ([r, g, b]: readonly number[]) =>
   "#" + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
-
-/** Fill for each sticker color the model names. */
-const STICKER_FILL: Partial<Record<PointLabel, string>> = {
-  white: "#f4f4f4",
-  yellow: "#ffd500",
-  orange: "#ff5800",
-  red: "#c41e3a",
-  blue: "#0051ba",
-  green: "#009e60",
-};
 
 /** Strokes a path twice, black under white, so it shows on any background. */
 function outlined(ctx: CanvasRenderingContext2D, line: number, color = "#fff") {
@@ -34,7 +24,7 @@ function outlined(ctx: CanvasRenderingContext2D, line: number, color = "#fff") {
 
 /** The model's raw marks, small, behind the Sighting: square corner, diamond corner-edge, plus corner-edge-center. */
 function rawMark(ctx: CanvasRenderingContext2D, p: CubePoint, r: number, line: number) {
-  if (STICKER_FILL[p.label]) return; // stickers are drawn from the Sighting
+  if (p.label in COLOR_FILL) return; // stickers are drawn from the Sighting
   ctx.beginPath();
   if (p.label === "corner") ctx.rect(p.x - r, p.y - r, 2 * r, 2 * r);
   else if (p.label === "corner-edge") {
@@ -68,12 +58,12 @@ function drawFace(ctx: CanvasRenderingContext2D, f: SightedFace, r: number, line
     const got = read?.[i];
     if (live && got) {
       if (!got.seen) return outlined(ctx, line, "#ff3df5"); // hollow: hidden, color unknown
-      ctx.fillStyle = hex(labToRgb(live.learned.colors[got.color]));
+      ctx.fillStyle = hex(labToRgb(live.calibration[got.color]));
       ctx.fill();
       outlined(ctx, got.agrees ? line : 2.5 * line, got.agrees ? "#fff" : "#ffb000"); // amber: the model named another color
-      label(ctx, String(got.color + 1), s.x, s.y, 2.4 * r, line);
+      label(ctx, CLASS_COLORS[got.color][0].toUpperCase(), s.x, s.y, 2.4 * r, line);
     } else if (s.seen) {
-      ctx.fillStyle = STICKER_FILL[s.color]!;
+      ctx.fillStyle = COLOR_FILL[s.color];
       ctx.fill();
       outlined(ctx, line);
     } else outlined(ctx, line, "#ff3df5");
@@ -97,7 +87,7 @@ function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number
 /**
  * Draws what the Cube finder saw over the video: each face of the Sighting (outline, grid, name, and a
  * dot per sticker, filled with its color or hollow when hidden) over the model's raw marks. With
- * `live` colors, each dot shows the calibrated color read in this frame, numbered as the swatches are. The
+ * `live` colors, each dot shows the calibrated color read in this frame, lettered as the swatches are (W Y G B R O). The
  * canvas matches the video's pixel size and is stretched over it by CSS.
  */
 export function drawFinderResult(

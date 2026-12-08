@@ -39,7 +39,7 @@ The running list of **Moves** Kynesis has recognised, written in standard cube n
 _Avoid_: History, transcript, solution
 
 **Calibration**:
-The step where the cuber turns each face of their **Speedcube** toward the camera once, so Kynesis learns how that cube's sticker colors look in the current lighting. It reads the center **Sticker** of the face toward the camera, where the **Cube finder** says it is.
+The step where the cuber turns each face of their solved **Speedcube** toward the camera once, so Kynesis learns how that cube's sticker colors look in the current lighting. Kynesis asks for the faces by color, always in the same order (white, yellow, green, blue, red, orange), so each learned color always stands for the same standard color. It reads the outer **Stickers** of the face toward the camera, where the **Cube finder** says they are; the center is skipped because it often carries a logo.
 _Avoid_: Setup, scan
 
 **Sticker**:

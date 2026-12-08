@@ -1,8 +1,8 @@
-import { classify, type ColorClass } from "./calibration";
-import type { LearnedColors } from "./calibrationStore";
+import { classify, type Calibration, type ColorClass } from "./calibration";
 import { stickerIndex, STICKER_COUNT, type Face } from "./cube";
 import type { Observation } from "./findMove";
 import type { Sighting, StickerColor } from "./sighting";
+import { CLASS_COLORS } from "./standardColors";
 import { sampleAt, spotRadius, type Frame } from "./stickerColor";
 
 /** One Sticker as read in one frame: its calibrated color class, or hidden. */
@@ -17,7 +17,7 @@ export type ReadSticker = {
       readonly color: ColorClass;
       /** The color the model named here on its last run. */
       readonly modelColor: StickerColor;
-      /** False when the model's name is not the one learned for `color`: one of the two misread it, or the sticker changed since the model last ran. */
+      /** False when the model's name is not the standard color `color` stands for: one of the two misread it, or the sticker changed since the model last ran. */
       readonly agrees: boolean;
     }
   | { readonly seen: false }
@@ -34,7 +34,7 @@ export interface StickerReading {
  * colors are read at the last known sticker places (ADR 0004). A sticker the Sighting has hidden, or
  * whose place is outside the frame, stays hidden.
  */
-export function readStickers(sighting: Sighting, frame: Frame, learned: LearnedColors): StickerReading {
+export function readStickers(sighting: Sighting, frame: Frame, calibration: Calibration): StickerReading {
   return {
     faces: sighting.faces.map((f) => {
       const radius = spotRadius(f);
@@ -44,9 +44,8 @@ export function readStickers(sighting: Sighting, frame: Frame, learned: LearnedC
           const place = { row: s.row, col: s.col, x: s.x, y: s.y };
           const rgb = s.seen ? sampleAt(frame, s.x, s.y, radius) : null;
           if (!s.seen || !rgb) return { ...place, seen: false };
-          const color = classify(learned.colors, rgb);
-          const name = learned.names[color];
-          return { ...place, seen: true, color, modelColor: s.color, agrees: !name || name === s.color };
+          const color = classify(calibration, rgb);
+          return { ...place, seen: true, color, modelColor: s.color, agrees: CLASS_COLORS[color] === s.color };
         }),
       };
     }),
