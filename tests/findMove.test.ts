@@ -13,8 +13,23 @@ function expectNoWrongGuess(found: Finding, move: FaceTurn) {
 }
 
 describe("findMove", () => {
-  it("reports no move for a held-still cube seen from the camera", () => {
-    for (const cube of starts) expect(findMove(cameraView(cube), cameraView(cube))).toEqual({ kind: "still" });
+  it("reports no move for a held-still cube, remembering the whole cube", () => {
+    for (const cube of starts) expect(findMove(observe(cube), cameraView(cube))).toEqual({ kind: "still" });
+  });
+
+  it("says ambiguous, not still, when a turn could have left every visible sticker unchanged", () => {
+    // F never touches the B face, so with only B in view, F looks exactly like holding still.
+    const cube = scrambled(7);
+    const found = findMove(observe(cube, ["B"]), observe(applyMove(cube, "F"), ["B"]));
+    expect(found).toMatchObject({ kind: "ambiguous", candidates: expect.arrayContaining(["still", "F"]) });
+  });
+
+  it("can't call a held-still cube still from two camera frames alone", () => {
+    // D and F turns change only stickers that arrive from faces the camera never saw.
+    for (const cube of starts) {
+      const found = findMove(cameraView(cube), cameraView(cube));
+      expect(found).toMatchObject({ kind: "ambiguous", candidates: expect.arrayContaining(["still", "D", "F"]) });
+    }
   });
 
   it("finds every face turn on a fully visible cube", () => {
@@ -67,7 +82,7 @@ describe("findMove", () => {
           const found = findMove(before, after);
           const changeSeen = after.some((c, j) => c !== null && c !== before[j]);
           if (changeSeen) expectNoWrongGuess(found, move);
-          else expect(found).toEqual({ kind: "still" }); // every changed sticker was hidden
+          else expect(found).toMatchObject({ kind: "ambiguous", candidates: expect.arrayContaining(["still", move]) }); // every changed sticker was hidden
         }
     });
   });

@@ -15,7 +15,7 @@ export const CAMERA_VIEW: readonly Face[] = ["U", "B"];
 export type Explanation = FaceTurn | "still";
 
 export type Finding =
-  /** No sticker seen in both frames changed. */
+  /** Holding still is the only explanation that fits. */
   | { readonly kind: "still" }
   | { readonly kind: "move"; readonly move: FaceTurn }
   /** More than one explanation fits what was visible. Never narrowed to a guess. */
@@ -31,9 +31,9 @@ const EXPLANATIONS: readonly [Explanation, readonly number[]][] = [
 
 /**
  * Which single Face turn turns `before` into `after`. An explanation fits when every sticker seen in
- * `after` matches the sticker it came from, wherever that one was also seen in `before`. If stickers
- * were seen in both frames and none changed, the cube was held still. Otherwise it answers only when
- * exactly one explanation fits.
+ * `after` matches the sticker it came from, wherever that one was also seen in `before`. It answers
+ * only when exactly one explanation fits: if holding still fits but so does a turn whose changes
+ * were all out of sight, that is ambiguous, not still.
  *
  * `before` is best the whole cube as Kynesis remembers it, not just the last frame: a sticker that
  * turns into view comes from a face the camera can't see, and only a remembered cube knows its color.
@@ -42,8 +42,6 @@ export function findMove(before: Observation, after: Observation): Finding {
   const fits = EXPLANATIONS.filter(([, from]) =>
     after.every((color, j) => color === null || before[from[j]] === null || before[from[j]] === color),
   ).map(([name]) => name);
-  const comparedAny = after.some((color, j) => color !== null && before[j] !== null);
-  if (comparedAny && fits.includes("still")) return { kind: "still" };
   if (fits.length === 0) return { kind: "unexplained" };
   if (fits.length > 1) return { kind: "ambiguous", candidates: fits };
   return fits[0] === "still" ? { kind: "still" } : { kind: "move", move: fits[0] };
