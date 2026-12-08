@@ -17,14 +17,15 @@ test("runs the Cube finder model on the video and shows its speed", async ({ pag
   await expect(readout).toContainText("fps on WASM");
 });
 
-test("draws the points it finds over the generated clip's cube face", async ({ page }) => {
+test("sights the generated clip's face as B with all nine stickers seen", async ({ page }) => {
   test.skip(!converted, "models not converted");
   test.setTimeout(180_000);
   await page.goto(`${CLIP}&backend=wasm`);
   await page.getByRole("button", { name: "Start the Cube finder" }).click();
   const overlay = page.locator("#finder-overlay");
-  // A held face shows 25 points: 9 stickers, 4 corners, 8 corner-edges, 4 corner-edge-centers.
-  await expect.poll(async () => Number(await overlay.getAttribute("data-points")), { timeout: 150_000 }).toBeGreaterThanOrEqual(20);
+  // The clip holds one face square to the camera, so the Sighting is B, every sticker seen.
+  await expect(overlay).toHaveAttribute("data-faces", "B", { timeout: 150_000 });
+  await expect(overlay).toHaveAttribute("data-seen", "9");
   const size = await overlay.evaluate((c: HTMLCanvasElement) => [c.width, c.height]);
   const feed = await page.locator("#feed").evaluate((v: HTMLVideoElement) => [v.videoWidth, v.videoHeight]);
   expect(size).toEqual(feed);

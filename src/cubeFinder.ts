@@ -2,8 +2,10 @@ import type { Backend } from "./backend";
 import { loadCubeModels, MODEL_FILES } from "./cubeModels";
 import { regionToTensor, wholeFrame, type Region } from "./frameTensor";
 import { cropAround, decodeCubeBox, decodePoints, type CubeBox, type CubePoint } from "./modelOutput";
+import { buildSighting, type Sighting } from "./sighting";
 
 export type { CubeBox, CubePoint, PointLabel } from "./modelOutput";
+export type { SightedFace, SightedSticker, Sighting, StickerColor } from "./sighting";
 
 /** What the Cube finder saw in one frame. */
 export interface FinderResult {
@@ -11,7 +13,9 @@ export interface FinderResult {
   readonly cube: CubeBox | null;
   /** The square of the frame the pose model looked at: around the cube, or the whole frame when no cube was found. */
   readonly view: Region;
-  /** Corners, grid junctions and colored sticker centers, in video-frame pixels. */
+  /** What later steps read: each face in view and its stickers, seen or hidden. */
+  readonly sighting: Sighting;
+  /** The model's raw marks behind the Sighting, in video-frame pixels, for the debug overlay. */
   readonly points: readonly CubePoint[];
   readonly boxMs: number;
   readonly poseMs: number;
@@ -39,7 +43,7 @@ export async function createCubeFinder(order: readonly Backend[]): Promise<CubeF
       const view = cube ? cropAround(cube) : frame;
       const pose = await models.runPose(regionToTensor(video, canvas, view, MODEL_FILES.pose.size));
       const points = decodePoints(pose.data, view, MODEL_FILES.pose.size);
-      return { cube, view, points, boxMs: box.ms, poseMs: pose.ms };
+      return { cube, view, sighting: buildSighting(points), points, boxMs: box.ms, poseMs: pose.ms };
     },
   };
 }

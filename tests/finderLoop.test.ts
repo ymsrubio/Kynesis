@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { FinderResult } from "../src/cubeFinder";
 import { runFinderLoop, type FinderStatus } from "../src/finderLoop";
 
-const result: FinderResult = { cube: null, view: { x: 0, y: 0, side: 10 }, points: [], boxMs: 1, poseMs: 2 };
+const result: FinderResult = { cube: null, view: { x: 0, y: 0, side: 10 }, sighting: { faces: [] }, points: [], boxMs: 1, poseMs: 2 };
 
 function harness(find: () => Promise<FinderResult>, frames: number) {
   const shown: FinderStatus[] = [];
