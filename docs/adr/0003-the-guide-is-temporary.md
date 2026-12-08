@@ -1,3 +1,5 @@
+> Partly superseded by ADR 0004: the first Cube finder is a trained model that finds the cube at any angle, not the Guide. The Cube finder as one swappable step still holds.
+
 # The Guide is temporary, so finding the cube is one swappable step
 
 The long-term goal is for Kynesis to follow the **Speedcube** wherever and however the **Cuber** holds it, at any angle, while it turns. The MVP doesn't do this. The cuber holds the cube inside the **Guide**, so Kynesis reads fixed places in the frame and never searches for the cube.

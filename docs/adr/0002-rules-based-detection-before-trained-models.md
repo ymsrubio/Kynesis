@@ -1,3 +1,5 @@
+> Superseded by ADR 0004: a trained model finds the cube; rules still read colors and Moves.
+
 # Rules-based move detection before trained models
 
 The first move detector is hand-written vision code, not a trained neural network:
