@@ -11,7 +11,6 @@
       <section class="feed" aria-label="Camera feed">
         <div class="stage">
           <video id="feed" autoplay muted playsinline></video>
-          <div class="guide" aria-hidden="true"></div>
           <canvas id="finder-overlay" aria-hidden="true"></canvas>
         </div>
         <p id="status" role="status">Starting…</p>
@@ -21,7 +20,7 @@
       <aside>
       <section class="calibration" aria-label="Calibration">
         <h2>Calibration</h2>
-        <p id="calibration-prompt" role="status">Hold your cube inside the guide, then start calibration.</p>
+        <p id="calibration-prompt" role="status">Start calibration, then show each face of your cube to the camera, one at a time.</p>
         <p id="calibration-notice" role="alert" class="notice"></p>
         <button id="calibrate" type="button">Start calibration</button>
         <ul class="swatches">
