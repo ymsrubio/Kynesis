@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { Rgb } from "../src/calibration";
-import { buildSighting, type Sighting } from "../src/sighting";
-import { centerSpot, medianRgb, sampleAt, type Frame } from "../src/stickerColor";
-import { render, type Camera } from "./sightingFixtures";
+import { deltaE, rgbToLab, type Rgb } from "../src/calibration";
+import { buildSighting, type Sighting, type StickerColor } from "../src/sighting";
+import { medianRgb, readFaceColor, sampleAt, type Frame } from "../src/stickerColor";
+import { paintFrame, render, type Camera } from "./sightingFixtures";
 
 const px = (r: number, g: number, b: number) => [r, g, b, 255];
 
@@ -47,37 +47,53 @@ describe("sampleAt", () => {
   });
 });
 
-describe("centerSpot", () => {
+describe("readFaceColor", () => {
   const FRONT: Camera = { at: [0, 0, -12] };
-  const ABOVE_LEFT: Camera = { at: [5, 6, -10] };
-  const bCenter = (s: Sighting) => s.faces.find((f) => f.face === "B")!.stickers[4];
+  const WHITE: Rgb = [240, 240, 235];
+  const SKY: Rgb = [120, 190, 230];
+  const sighting = () => buildSighting(render(FRONT).points);
+  /** The Sighting with every seen sticker of B named `name` by the model, as for a solved face. */
+  const named = (s: Sighting, name: StickerColor): Sighting => ({
+    faces: s.faces.map((f) => ({ ...f, stickers: f.stickers.map((st) => (st.seen ? { ...st, color: name } : st)) })),
+  });
+  /** Hides the B stickers at these indices, as a finger would. */
+  const hide = (s: Sighting, hidden: number[]): Sighting => ({
+    faces: s.faces.map((f) => ({
+      ...f,
+      stickers: f.stickers.map((st, i) => (hidden.includes(i) ? { row: st.row, col: st.col, x: st.x, y: st.y, seen: false } : st)),
+    })),
+  });
+  const solvedWithLogo = paintFrame(FRONT, (st) => (st.row === 1 && st.col === 1 ? SKY : WHITE));
 
-  it("is the center sticker of the face toward the camera, well inside the sticker", () => {
-    const sighting = buildSighting(render(FRONT).points);
-    const spot = centerSpot(sighting)!;
-    const b = sighting.faces[0];
-    const cell = Math.hypot(b.stickers[5].x - b.stickers[4].x, b.stickers[5].y - b.stickers[4].y);
-    expect(spot.x).toBeCloseTo(bCenter(sighting).x, 5);
-    expect(spot.y).toBeCloseTo(bCenter(sighting).y, 5);
-    expect(spot.radius).toBeGreaterThan(cell * 0.15);
-    expect(spot.radius).toBeLessThan(cell * 0.35);
+  it("learns a solved face's color from its outer stickers, so a logo on the center does not count", () => {
+    const read = readFaceColor(named(sighting(), "white"), solvedWithLogo);
+    expect(read.kind).toBe("solved");
+    if (read.kind !== "solved") return;
+    expect(deltaE(rgbToLab(read.rgb), rgbToLab(WHITE))).toBeLessThan(1);
+    expect(read.name).toBe("white");
   });
 
-  it("ignores the other faces in view", () => {
-    const sighting = buildSighting(render(ABOVE_LEFT).points);
-    expect(sighting.faces.length).toBeGreaterThan(1);
-    expect(centerSpot(sighting)).toMatchObject({ x: bCenter(sighting).x, y: bCenter(sighting).y });
+  it("ignores a sticker or two misread by glare", () => {
+    const glare = paintFrame(FRONT, (st) => (st.row === 0 && st.col === 0 ? [255, 255, 255] : st.row === 2 && st.col === 2 ? SKY : WHITE));
+    const read = readFaceColor(sighting(), glare);
+    expect(read.kind === "solved" && deltaE(rgbToLab(read.rgb), rgbToLab(WHITE))).toBeLessThan(1);
   });
 
-  it("is missing when no face is in view", () => {
-    expect(centerSpot({ faces: [] })).toBeNull();
+  it("still reads a face with a few outer stickers hidden", () => {
+    expect(readFaceColor(hide(sighting(), [0, 1, 2, 4]), solvedWithLogo).kind).toBe("solved");
   });
 
-  it("is missing when the center sticker is hidden", () => {
-    const b = buildSighting(render(FRONT).points).faces[0];
-    const hidden: Sighting = {
-      faces: [{ ...b, stickers: b.stickers.map((s, i) => (i === 4 ? { row: s.row, col: s.col, x: s.x, y: s.y, seen: false } : s)) }],
-    };
-    expect(centerSpot(hidden)).toBeNull();
+  it("reads nothing when too few outer stickers are seen, so a finger is never learned", () => {
+    expect(readFaceColor(hide(sighting(), [0, 1, 2, 3, 5]), solvedWithLogo)).toEqual({ kind: "none" });
+  });
+
+  it("says the face is mixed when its outer stickers do not share one color", () => {
+    const scene = render(FRONT); // the fixture's faces are scrambled: no color on more than two outer stickers
+    const scrambled = paintFrame(FRONT, (st) => ({ white: WHITE, yellow: [250, 210, 20], orange: [250, 90, 10], red: [190, 30, 50], blue: [10, 80, 180], green: [10, 150, 90] } as const)[st.color] as Rgb);
+    expect(readFaceColor(buildSighting(scene.points), scrambled)).toEqual({ kind: "mixed" });
+  });
+
+  it("reads nothing when no face is toward the camera", () => {
+    expect(readFaceColor({ faces: [] }, solvedWithLogo)).toEqual({ kind: "none" });
   });
 });

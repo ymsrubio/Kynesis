@@ -1,6 +1,7 @@
 import { mountCalibration } from "./calibrationUi";
 import { chooseSource } from "./chooseSource";
 import { createFinderRunner } from "./finderUi";
+import { mountLiveReading } from "./liveReading";
 import { startFeed } from "./startFeed";
 
 const video = document.querySelector<HTMLVideoElement>("#feed")!;
@@ -12,8 +13,8 @@ const finder = createFinderRunner({
   video,
   button: document.querySelector<HTMLButtonElement>("#finder-start")!,
   readout: document.querySelector<HTMLElement>("#finder-speed")!,
-  overlay: document.querySelector<HTMLCanvasElement>("#finder-overlay")!,
 });
+mountLiveReading(video, document.querySelector<HTMLCanvasElement>("#finder-overlay")!, finder);
 
 mountCalibration(
   {

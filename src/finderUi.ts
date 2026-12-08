@@ -1,7 +1,6 @@
 import { backendOrder } from "./backend";
 import { createCubeFinder, type FinderResult } from "./cubeFinder";
 import { runFinderLoop, type FinderStatus } from "./finderLoop";
-import { drawFinderResult } from "./pointOverlay";
 
 const NAMES = { webgpu: "WebGPU", wasm: "WASM" } as const;
 
@@ -20,7 +19,6 @@ export interface FinderElements {
   button: HTMLButtonElement;
   /** The finder's state and speed. Its data-fps attribute holds the number, for tests and measurement. */
   readout: HTMLElement;
-  overlay: HTMLCanvasElement;
 }
 
 /** The one Cube finder on the page, shared by everything that reads the cube. */
@@ -31,8 +29,8 @@ export interface FinderRunner {
   listen(listener: (status: FinderStatus) => void): void;
 }
 
-/** Runs the Cube finder on the video as fast as it goes, drawing what it sees on the overlay and its rate in the readout. */
-export function createFinderRunner({ video, button, readout, overlay }: FinderElements): FinderRunner {
+/** Runs the Cube finder on the video as fast as it goes, showing its rate in the readout. */
+export function createFinderRunner({ video, button, readout }: FinderElements): FinderRunner {
   const listeners: ((status: FinderStatus) => void)[] = [];
   let started = false;
   let stopped: FinderStatus | null = null;
@@ -65,13 +63,11 @@ export function createFinderRunner({ video, button, readout, overlay }: FinderEl
       show(status) {
         tell(status);
         if (status.state === "error") {
-          drawFinderResult(overlay, video.videoWidth, video.videoHeight, null);
           readout.dataset.state = "error";
           readout.textContent = `Cube finder stopped: ${status.message}`;
           return;
         }
         const { result, fps } = status;
-        drawFinderResult(overlay, video.videoWidth, video.videoHeight, result);
         if (fps === null) return;
         readout.dataset.state = "running";
         readout.dataset.fps = fps.toFixed(1);

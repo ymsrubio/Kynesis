@@ -1,18 +1,11 @@
-import type { Rgb } from "./calibration";
-import type { Sighting } from "./sighting";
+import { deltaE, rgbToLab, type Rgb } from "./calibration";
+import type { SightedFace, Sighting, StickerColor } from "./sighting";
 
 /** RGBA pixels of one video frame, row by row. */
 export interface Frame {
   readonly data: ArrayLike<number>;
   readonly width: number;
   readonly height: number;
-}
-
-/** A round place to read one Sticker's color, in frame pixels. */
-export interface Spot {
-  readonly x: number;
-  readonly y: number;
-  readonly radius: number;
 }
 
 /** A spot's radius, as a share of the sticker's side: well inside the sticker, clear of its edges. */
@@ -44,15 +37,54 @@ export function sampleAt(frame: Frame, x: number, y: number, radius: number): Rg
   return medianRgb(patch);
 }
 
+/** What Calibration sees of the face toward the camera (B). */
+export type FaceColor =
+  /** No face toward the camera, or too few of its outer stickers seen. */
+  | { readonly kind: "none" }
+  /** The outer stickers do not share one color: the face is not solved. */
+  | { readonly kind: "mixed" }
+  /** The face's one color, and the name the model gave it most often. */
+  | { readonly kind: "solved"; readonly rgb: Rgb; readonly name: StickerColor | null };
+
+/** Fewest outer stickers that must be seen and share one color, so a finger or a stray sticker is never learned. */
+export const MIN_OUTER_SEEN = 4;
+/** Largest Lab distance from the face's median color at which an outer sticker still counts as the same color; above shading across a face, below the gap between two cube colors. */
+export const UNIFORM_DELTA_E = 15;
+
 /**
- * Where to read the center sticker of the face toward the camera (B), which is the face Calibration
- * learns. Null when no face is toward the camera or its center is hidden, so a finger is never learned.
+ * The color of the face toward the camera, read from its eight outer stickers. Not the center: on most
+ * speedcubes one center carries a logo, often the white one. So the face must be solved, as all nine
+ * stickers of a solved face share its color. A sticker or two misread by glare are left out.
  */
-export function centerSpot(sighting: Sighting): Spot | null {
+export function readFaceColor(sighting: Sighting, frame: Frame): FaceColor {
   const face = sighting.faces.find((f) => f.face === "B");
-  const center = face?.stickers[4];
-  if (!face || !center?.seen) return null;
+  if (!face) return { kind: "none" };
+  const radius = spotRadius(face);
+  const read: { lab: ReturnType<typeof rgbToLab>; rgb: Rgb; name: StickerColor }[] = [];
+  face.stickers.forEach((s, i) => {
+    if (i === 4 || !s.seen) return;
+    const rgb = sampleAt(frame, s.x, s.y, radius);
+    if (rgb) read.push({ rgb, lab: rgbToLab(rgb), name: s.color });
+  });
+  if (read.length < MIN_OUTER_SEEN) return { kind: "none" };
+  const middle = rgbToLab(medianRgb(read.flatMap((r) => [...r.rgb, 255])));
+  const same = read.filter((r) => deltaE(r.lab, middle) <= UNIFORM_DELTA_E);
+  if (same.length < MIN_OUTER_SEEN) return { kind: "mixed" };
+  return { kind: "solved", rgb: medianRgb(same.flatMap((r) => [...r.rgb, 255])), name: mostCommon(same.map((r) => r.name)) };
+}
+
+/** The most common name, or null when there is none. */
+export function mostCommon(names: readonly (StickerColor | null)[]): StickerColor | null {
+  const counts = new Map<StickerColor, number>();
+  for (const n of names) if (n) counts.set(n, (counts.get(n) ?? 0) + 1);
+  let best: StickerColor | null = null;
+  for (const [n, k] of counts) if (!best || k > counts.get(best)!) best = n;
+  return best;
+}
+
+/** How far around a sticker's middle to read its color on this face: well inside the sticker, clear of its edges. */
+export function spotRadius(face: SightedFace): number {
   const [a, b, c, d] = face.outline;
   const area = Math.abs((a.x - c.x) * (b.y - d.y) - (b.x - d.x) * (a.y - c.y)) / 2;
-  return { x: center.x, y: center.y, radius: (SPOT_SIZE * Math.sqrt(area)) / 3 };
+  return (SPOT_SIZE * Math.sqrt(area)) / 3;
 }

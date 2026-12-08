@@ -1,11 +1,13 @@
-import { deltaE, rgbToLab, type Calibration, type Lab, type Rgb } from "./calibration";
+import { deltaE, rgbToLab, type Calibration, type Lab } from "./calibration";
+import type { StickerColor } from "./sighting";
+import { mostCommon, type FaceColor } from "./stickerColor";
 
 /** Why the last reading did not count toward a capture. */
-export type Notice = "no-face" | "already-captured";
+export type Notice = "no-face" | "not-solved" | "already-captured";
 
-/** One Cube finder run: the color at the center of the face toward the camera, or null when it is not in view. */
-export interface CenterReading {
-  readonly center: Rgb | null;
+/** One Cube finder run: what was seen of the face toward the camera. */
+export interface FaceReading {
+  readonly face: FaceColor;
   /** When the frame was read, in milliseconds. */
   readonly time: number;
 }
@@ -13,12 +15,14 @@ export interface CenterReading {
 export interface CalibratorState {
   /** Colors learned so far, in the order shown; the index is the color class. */
   readonly captured: readonly Lab[];
+  /** For each color captured, the name the model gave it most often while it was held. */
+  readonly names: readonly (StickerColor | null)[];
   readonly calibration: Calibration | null;
   readonly notice: Notice | null;
 }
 
 export interface Calibrator {
-  push(reading: CenterReading): CalibratorState;
+  push(reading: FaceReading): CalibratorState;
   readonly state: CalibratorState;
 }
 
@@ -41,14 +45,15 @@ const mean = (labs: Lab[]): Lab => ({
 });
 
 /**
- * Learns six colors, one per face shown toward the camera, in whatever order the cuber shows them. A
+ * Learns six colors, one per solved face shown toward the camera, in whatever order the cuber shows them. A
  * color is captured automatically when the readings of the last STEADY_MS agree, so the cuber never
  * has to let go of the cube to press a button.
  */
 export function createCalibrator(): Calibrator {
   let captured: readonly Lab[] = [];
-  let recent: { lab: Lab; time: number }[] = [];
-  let state: CalibratorState = { captured, calibration: null, notice: null };
+  let names: readonly (StickerColor | null)[] = [];
+  let recent: { lab: Lab; name: StickerColor | null; time: number }[] = [];
+  let state: CalibratorState = { captured, names, calibration: null, notice: null };
   const set = (notice: Notice | null) => {
     if (notice !== state.notice) state = { ...state, notice };
     return state;
@@ -58,13 +63,13 @@ export function createCalibrator(): Calibrator {
     get state() {
       return state;
     },
-    push({ center, time }) {
+    push({ face, time }) {
       if (state.calibration) return state;
-      if (!center) {
+      if (face.kind !== "solved") {
         recent = [];
-        return set("no-face");
+        return set(face.kind === "none" ? "no-face" : "not-solved");
       }
-      recent.push({ lab: rgbToLab(center), time });
+      recent.push({ lab: rgbToLab(face.rgb), name: face.name, time });
       // Keep just enough readings to span STEADY_MS.
       while (recent.length > STEADY_READINGS && time - recent[1].time >= STEADY_MS) recent.shift();
       if (recent.length < STEADY_READINGS || time - recent[0].time < STEADY_MS) return set(null);
@@ -74,9 +79,10 @@ export function createCalibrator(): Calibrator {
       if (captured.some((l) => deltaE(l, color) < DISTINCT_DELTA_E)) return set("already-captured");
 
       captured = [...captured, color];
+      names = [...names, mostCommon(recent.map((r) => r.name))];
       const [a, b, c, d, e, f] = captured;
       const calibration: Calibration | null = captured.length === 6 ? [a, b, c, d, e, f] : null;
-      state = { captured, calibration, notice: null };
+      state = { captured, names, calibration, notice: null };
       return state;
     },
   };

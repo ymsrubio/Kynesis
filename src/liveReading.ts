@@ -1,0 +1,45 @@
+import { calibrationStore } from "./calibrationStore";
+import type { FinderResult } from "./cubeFinder";
+import type { FinderRunner } from "./finderUi";
+import { drawFinderResult } from "./pointOverlay";
+import { readStickers, toObservation } from "./stickerReading";
+import { grabFrame } from "./videoFrame";
+
+/**
+ * Draws the Cube finder's latest Sighting over the video on every display frame. Once there is a
+ * Calibration, it also reads every seen sticker's color from that frame (ADR 0004: the model is
+ * slower than the video, so colors are read at the last known places between its runs) and shows it.
+ *
+ * The overlay's data-observation attribute holds the reading as the move engine takes it: 54
+ * characters in cube.ts order, the color class 0-5 or "." for a sticker not seen (and for every
+ * center, which the move engine never needs). data-disagree
+ * counts the stickers where the model named another color; data-reads counts frames read.
+ */
+export function mountLiveReading(video: HTMLVideoElement, overlay: HTMLCanvasElement, finder: FinderRunner): void {
+  const canvas = document.createElement("canvas");
+  let latest: FinderResult | null = null;
+  let drawn: FinderResult | null | undefined;
+  let reads = 0;
+  finder.listen((status) => {
+    latest = status.state === "running" ? status.result : null;
+  });
+
+  const frame = () => {
+    requestAnimationFrame(frame);
+    const learned = calibrationStore.get();
+    const ready = video.readyState >= 2 && video.videoWidth > 0;
+    if (!learned || !latest || !ready) {
+      delete overlay.dataset.observation;
+      if (drawn !== latest) drawFinderResult(overlay, video.videoWidth, video.videoHeight, latest);
+      drawn = latest;
+      return;
+    }
+    const reading = readStickers(latest.sighting, grabFrame(video, canvas), learned);
+    drawFinderResult(overlay, video.videoWidth, video.videoHeight, latest, { reading, learned });
+    drawn = undefined; // redraw from the model alone once the Calibration is gone
+    overlay.dataset.observation = toObservation(reading).map((c) => (c === null ? "." : String(c))).join("");
+    overlay.dataset.disagree = String(reading.faces.reduce((n, f) => n + f.stickers.filter((s) => s.seen && !s.agrees).length, 0));
+    overlay.dataset.reads = String(++reads);
+  };
+  requestAnimationFrame(frame);
+}

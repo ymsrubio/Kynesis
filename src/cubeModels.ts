@@ -38,6 +38,9 @@ async function runModel(ort: typeof Ort, session: Ort.InferenceSession, input: F
 export async function loadCubeModels(order: readonly Backend[]): Promise<CubeModels> {
   // A separate chunk: ONNX Runtime starts its worker threads from its own script file, which must not be the page's.
   const ort = await import("onnxruntime-web/webgpu");
+  // On WASM, run the models in a worker so the page keeps reading colors on every frame between runs.
+  // It has to be chosen before the first session; WebGPU runs off the page's thread already.
+  if (order[0] === "wasm") ort.env.wasm.proxy = true;
   const cache = await openModelCache();
   const [boxBytes, poseBytes] = await Promise.all([
     fetchModel(MODEL_FILES.box.url, cache),

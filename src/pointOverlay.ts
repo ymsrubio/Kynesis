@@ -1,4 +1,16 @@
+import { labToRgb } from "./calibration";
+import type { LearnedColors } from "./calibrationStore";
 import type { CubePoint, FinderResult, PointLabel, SightedFace } from "./cubeFinder";
+import type { StickerReading } from "./stickerReading";
+
+/** The live colors to draw instead of the model's, once there is a Calibration. */
+export interface LiveColors {
+  readonly reading: StickerReading;
+  readonly learned: LearnedColors;
+}
+
+const hex = ([r, g, b]: readonly number[]) =>
+  "#" + [r, g, b].map((v) => Math.round(v).toString(16).padStart(2, "0")).join("");
 
 /** Fill for each sticker color the model names. */
 const STICKER_FILL: Partial<Record<PointLabel, string>> = {
@@ -40,7 +52,7 @@ function rawMark(ctx: CanvasRenderingContext2D, p: CubePoint, r: number, line: n
   outlined(ctx, line);
 }
 
-function drawFace(ctx: CanvasRenderingContext2D, f: SightedFace, r: number, line: number) {
+function drawFace(ctx: CanvasRenderingContext2D, f: SightedFace, r: number, line: number, live: LiveColors | null) {
   ctx.beginPath();
   f.outline.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
   ctx.closePath();
@@ -49,32 +61,52 @@ function drawFace(ctx: CanvasRenderingContext2D, f: SightedFace, r: number, line
     ctx.lineTo(b.x, b.y);
   }
   outlined(ctx, line, "#00e5ff");
-  for (const s of f.stickers) {
+  const read = live?.reading.faces.find((rf) => rf.face === f.face)?.stickers;
+  f.stickers.forEach((s, i) => {
     ctx.beginPath();
     ctx.arc(s.x, s.y, 1.8 * r, 0, 2 * Math.PI);
-    if (s.seen) {
+    const got = read?.[i];
+    if (live && got) {
+      if (!got.seen) return outlined(ctx, line, "#ff3df5"); // hollow: hidden, color unknown
+      ctx.fillStyle = hex(labToRgb(live.learned.colors[got.color]));
+      ctx.fill();
+      outlined(ctx, got.agrees ? line : 2.5 * line, got.agrees ? "#fff" : "#ffb000"); // amber: the model named another color
+      label(ctx, String(got.color + 1), s.x, s.y, 2.4 * r, line);
+    } else if (s.seen) {
       ctx.fillStyle = STICKER_FILL[s.color]!;
       ctx.fill();
       outlined(ctx, line);
-    } else outlined(ctx, line, "#ff3df5"); // hollow: hidden, color unknown
-  }
+    } else outlined(ctx, line, "#ff3df5");
+  });
   const c = f.stickers[4];
-  ctx.font = `bold ${Math.round(4 * r)}px system-ui, sans-serif`;
+  label(ctx, f.face, c.x, c.y - 4 * r, 4 * r, line);
+}
+
+/** White bold text with a black edge, centered on (x, y). */
+function label(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, size: number, line: number) {
+  ctx.font = `bold ${Math.round(size)}px system-ui, sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.lineWidth = line + 2;
   ctx.strokeStyle = "#000";
-  ctx.strokeText(f.face, c.x, c.y - 4 * r);
+  ctx.strokeText(text, x, y);
   ctx.fillStyle = "#fff";
-  ctx.fillText(f.face, c.x, c.y - 4 * r);
+  ctx.fillText(text, x, y);
 }
 
 /**
  * Draws what the Cube finder saw over the video: each face of the Sighting (outline, grid, name, and a
- * dot per sticker, filled with its color or hollow when hidden) over the model's raw marks. The
+ * dot per sticker, filled with its color or hollow when hidden) over the model's raw marks. With
+ * `live` colors, each dot shows the calibrated color read in this frame, numbered as the swatches are. The
  * canvas matches the video's pixel size and is stretched over it by CSS.
  */
-export function drawFinderResult(canvas: HTMLCanvasElement, width: number, height: number, result: FinderResult | null): void {
+export function drawFinderResult(
+  canvas: HTMLCanvasElement,
+  width: number,
+  height: number,
+  result: FinderResult | null,
+  live: LiveColors | null = null,
+): void {
   if (canvas.width !== width || canvas.height !== height) {
     canvas.width = width;
     canvas.height = height;
@@ -89,5 +121,5 @@ export function drawFinderResult(canvas: HTMLCanvasElement, width: number, heigh
   const r = Math.max(3, Math.min(width, height) / 80);
   const line = Math.max(1.5, r / 3);
   for (const p of result.points) rawMark(ctx, p, r * 0.6, line * 0.6);
-  for (const f of faces) drawFace(ctx, f, r, line);
+  for (const f of faces) drawFace(ctx, f, r, line, live);
 }
