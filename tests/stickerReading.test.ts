@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { rgbToLab, type Calibration, type Rgb } from "../src/calibration";
-import type { LearnedColors } from "../src/calibrationStore";
 import { stickerIndex, STICKER_COUNT } from "../src/cube";
 import { buildSighting, type Sighting, type StickerColor } from "../src/sighting";
+import { CLASS_COLORS } from "../src/standardColors";
 import type { Frame } from "../src/stickerColor";
 import { readStickers, toObservation } from "../src/stickerReading";
 import { paintFrame, render, type Camera, type Color, type Scene } from "./sightingFixtures";
@@ -15,12 +15,8 @@ const RGB: Record<Color, Rgb> = {
   blue: [10, 80, 180],
   green: [10, 150, 90],
 };
-/** Learned in this order, so class 0 is white, 1 yellow and so on. */
-const ORDER: StickerColor[] = ["white", "yellow", "orange", "red", "blue", "green"];
-const LEARNED: LearnedColors = {
-  colors: ORDER.map((c) => rgbToLab(RGB[c])) as unknown as Calibration,
-  names: ORDER,
-};
+/** Class i is CLASS_COLORS[i], as Calibration learns them. */
+const LEARNED = CLASS_COLORS.map((c) => rgbToLab(RGB[c])) as unknown as Calibration;
 const FRONT: Camera = { at: [0, 0, -12] };
 const ABOVE_LEFT: Camera = { at: [5, 6, -10] };
 
@@ -28,7 +24,7 @@ const ABOVE_LEFT: Camera = { at: [5, 6, -10] };
 const named = (sighting: Sighting, frame: Frame) =>
   Object.fromEntries(
     readStickers(sighting, frame, LEARNED).faces.flatMap((f) =>
-      f.stickers.map((s) => [`${f.face}${s.row}${s.col}`, s.seen ? ORDER[s.color] : "hidden"]),
+      f.stickers.map((s) => [`${f.face}${s.row}${s.col}`, s.seen ? CLASS_COLORS[s.color] : "hidden"]),
     ),
   );
 const truth = (scene: Scene, faces: string) =>
@@ -78,7 +74,7 @@ describe("readStickers", () => {
     const frame = paintFrame(FRONT, (s) => (s.row === 0 && s.col === 0 ? RGB.orange : RGB[s.color]));
     const truthTopLeft = scene.stickers.find((s) => s.face === "B" && s.row === 0 && s.col === 0)!.color;
     const s = readStickers(sighting, frame, LEARNED).faces[0].stickers[0];
-    expect(s.seen && ORDER[s.color]).toBe("orange");
+    expect(s.seen && CLASS_COLORS[s.color]).toBe("orange");
     expect(s.seen && s.agrees).toBe(truthTopLeft === "orange");
   });
 
@@ -102,7 +98,7 @@ describe("toObservation", () => {
       if (s.row === 1 && s.col === 1) continue;
       const i = stickerIndex(s.face, s.row, s.col);
       inView.add(i);
-      expect(ORDER[obs[i]!]).toBe(s.color);
+      expect(CLASS_COLORS[obs[i]!]).toBe(s.color);
     }
     obs.forEach((c, i) => inView.has(i) || expect(c).toBeNull());
   });

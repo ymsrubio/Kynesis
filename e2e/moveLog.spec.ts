@@ -12,7 +12,7 @@ test.describe("Move log, from the generated clip", () => {
 
   test("after calibration, asks for the solved cube's top and front, and adds nothing while the cube is held still", async ({ page }) => {
     await startCalibration(page);
-    await calibrate(page, [0, 1, 2, 3, 4, 5]);
+    await calibrate(page);
     const status = page.locator("#moves-status");
     // The clip shows only the face toward the camera, never the top, so Kynesis keeps waiting.
     await expect(status).toHaveAttribute("data-state", "waiting", { timeout: 60_000 });

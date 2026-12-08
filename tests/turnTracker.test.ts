@@ -1,23 +1,19 @@
 import { describe, expect, it } from "vitest";
-import type { ColorClass } from "../src/calibration";
 import { applyMove, applyMoves, FACE_TURNS, type CubeState, type FaceTurn } from "../src/cube";
 import { CAMERA_VIEW, observe, type Observation } from "../src/findMove";
 import { SETTLE_MS } from "../src/settle";
-import type { StickerColor } from "../src/sighting";
-import { standardCube } from "../src/standardColors";
+import { classOf as cls, standardCube } from "../src/standardColors";
 import { createTurnTracker, LOST_MS, type TurnTracker } from "../src/turnTracker";
 
-const NAMES: StickerColor[] = ["white", "green", "red", "blue", "orange", "yellow"];
-const cls = (n: StickerColor) => NAMES.indexOf(n) as ColorClass;
 /** The solved cube held white up, blue toward the camera. */
-const SOLVED = standardCube(NAMES, cls("white"), cls("blue"))!;
+const SOLVED = standardCube(cls("white"), cls("blue"))!;
 
 /** What live reading gives: only U and B in view, and never a center. */
 const camera = (cube: CubeState): Observation => observe(cube, CAMERA_VIEW).map((c, i) => (i % 9 === 4 ? null : c));
 
 /** Feeds the tracker like the video does, a reading every 20 ms. */
-function driver(names: readonly (StickerColor | null)[] = NAMES) {
-  const tracker: TurnTracker = createTurnTracker(names);
+function driver() {
+  const tracker: TurnTracker = createTurnTracker();
   let t = 0;
   const hold = (obs: Observation, ms = SETTLE_MS + 100) => {
     for (const end = t + ms; t <= end; t += 20) tracker.push(obs, t);
@@ -39,11 +35,6 @@ describe("createTurnTracker", () => {
     hold(observe(SOLVED, ["B"])); // only B: not enough to place the other colors
     expect(tracker.state.status).toBe("waiting");
     expect(hold(camera(SOLVED))).toEqual({ status: "tracking", log: [] });
-  });
-
-  it("refuses colors that are not the standard six", () => {
-    const { hold } = driver(["white", "green", "red", "blue", "red", "yellow"]);
-    expect(hold(camera(SOLVED))).toEqual({ status: "unknown-colors", log: [] });
   });
 
   it("adds nothing for a held-still cube", () => {

@@ -10,7 +10,7 @@ export const FACES = ["U", "R", "F", "D", "L", "B"] as const;
 export type Face = (typeof FACES)[number];
 export const STICKER_COUNT = 54;
 
-/** Every sticker's color class, indexed by `stickerIndex`. Colors are calibrated classes, never color names. */
+/** Every sticker's color class, indexed by `stickerIndex`. Colors are color classes; standardColors.ts says which standard color each stands for. */
 export type CubeState = readonly ColorClass[];
 
 export function stickerIndex(face: Face, row: number, col: number): number {

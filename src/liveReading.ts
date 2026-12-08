@@ -33,16 +33,16 @@ export function mountLiveReading(
 
   const frame = () => {
     requestAnimationFrame(frame);
-    const learned = calibrationStore.get();
+    const calibration = calibrationStore.get();
     const ready = video.readyState >= 2 && video.videoWidth > 0;
-    if (!learned || !latest || !ready) {
+    if (!calibration || !latest || !ready) {
       delete overlay.dataset.observation;
       if (drawn !== latest) drawFinderResult(overlay, video.videoWidth, video.videoHeight, latest);
       drawn = latest;
       return;
     }
-    const reading = readStickers(latest.sighting, grabFrame(video, canvas), learned);
-    drawFinderResult(overlay, video.videoWidth, video.videoHeight, latest, { reading, learned });
+    const reading = readStickers(latest.sighting, grabFrame(video, canvas), calibration);
+    drawFinderResult(overlay, video.videoWidth, video.videoHeight, latest, { reading, calibration });
     drawn = undefined; // redraw from the model alone once the Calibration is gone
     const observation = toObservation(reading);
     overlay.dataset.observation = observation.map((c) => (c === null ? "." : String(c))).join("");

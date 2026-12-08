@@ -2,8 +2,7 @@ import type { ColorClass } from "./calibration";
 import { applyMoves, stickerIndex, type CubeState, type Face, type FaceTurn } from "./cube";
 import { findMove, findTwoMoves, type Observation } from "./findMove";
 import { createSettler } from "./settle";
-import type { StickerColor } from "./sighting";
-import { hasStandardColors, standardCube } from "./standardColors";
+import { standardCube } from "./standardColors";
 import { MIN_OUTER_SEEN } from "./stickerColor";
 
 /**
@@ -21,9 +20,7 @@ export type TrackerStatus =
   | "waiting"
   | "tracking"
   /** Lost track of the cube; waiting for it to be solved again. */
-  | "lost"
-  /** Calibration's colors are not the standard six, so the hidden faces can't be placed. */
-  | "unknown-colors";
+  | "lost";
 
 export interface TrackerState {
   readonly status: TrackerStatus;
@@ -51,7 +48,7 @@ function solvedFace(observation: Observation, face: Face): ColorClass | null {
  * reading that holds for LOST_MS, it logs "?" rather than guess, and starts over the next time it
  * sees a solved cube, which happens at the end of every solve.
  */
-export function createTurnTracker(names: readonly (StickerColor | null)[]): TurnTracker {
+export function createTurnTracker(): TurnTracker {
   const settler = createSettler();
   let state: TrackerState = { status: "waiting", log: [] };
   let cube: CubeState | null = null;
@@ -66,8 +63,7 @@ export function createTurnTracker(names: readonly (StickerColor | null)[]): Turn
   const start = (observation: Observation) => {
     const [top, front] = [solvedFace(observation, "U"), solvedFace(observation, "B")];
     if (top === null || front === null) return state;
-    if (!hasStandardColors(names)) return update("unknown-colors");
-    const solved = standardCube(names, top, front);
+    const solved = standardCube(top, front);
     if (!solved) return state;
     cube = solved;
     return update("tracking");
@@ -84,7 +80,7 @@ export function createTurnTracker(names: readonly (StickerColor | null)[]): Turn
     },
     push(observation, time) {
       const settled = settler.push(observation, time);
-      if (!settled || state.status === "unknown-colors") return state;
+      if (!settled) return state;
       const fresh = settled.observation !== evaluated;
       evaluated = settled.observation;
       if (!cube) return fresh ? start(settled.observation) : state;

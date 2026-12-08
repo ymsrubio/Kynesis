@@ -1,6 +1,8 @@
 import { existsSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import type { Rgb } from "../src/calibration";
+import type { StickerColor } from "../src/sighting";
+import { CLASS_COLORS } from "../src/standardColors";
 
 // Helpers for the generated clip public/clips/cube-faces.webm, which shows one face after another.
 
@@ -10,6 +12,10 @@ export const converted = existsSync("public/models/cube-pose.onnx") && existsSyn
 export const CLIP = "/?clip=/clips/cube-faces.webm&backend=wasm";
 /** The generated clip's faces, in order (scripts/generate-clips.mjs), as standard colors. */
 export const FACES: Rgb[] = [[255, 255, 255], [0, 158, 96], [196, 30, 58], [0, 81, 186], [255, 88, 0], [255, 213, 0]];
+/** The color of each of the clip's faces, in clip order. */
+export const FACE_COLORS: StickerColor[] = ["white", "green", "red", "blue", "orange", "yellow"];
+/** Which of the clip's faces has `color`. */
+export const faceOf = (color: StickerColor) => FACE_COLORS.indexOf(color);
 /** Each face slides in for 8 frames and is held for 20, at 15 fps. */
 export const SEGMENT_S = 28 / 15;
 export const HELD_S = 1.2;
@@ -40,10 +46,11 @@ export async function learnedColors(page: Page): Promise<Rgb[]> {
   return out;
 }
 
-/** Shows the faces in `order`, waiting for each capture. */
-export async function calibrate(page: Page, order: readonly number[]) {
-  for (const [n, face] of order.entries()) {
-    await showFace(page, face);
+/** Shows each face as Calibration asks for it, waiting for each capture. */
+export async function calibrate(page: Page) {
+  for (const [n, color] of CLASS_COLORS.entries()) {
+    await expect(prompt(page)).toHaveAttribute("data-asking", color, { timeout: 150_000 });
+    await showFace(page, faceOf(color));
     await expect(slot(page, n)).toHaveAttribute("data-color", /#/, { timeout: 150_000 });
   }
   await expect(prompt(page)).toHaveAttribute("data-state", "done");

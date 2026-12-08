@@ -3,6 +3,25 @@ import { FACES, type CubeState, type Face } from "./cube";
 import type { StickerColor } from "./sighting";
 
 /**
+ * The standard color each color class always stands for, in the order Calibration asks for them:
+ * class 0 is white, 1 yellow, and so on.
+ */
+export const CLASS_COLORS = ["white", "yellow", "green", "blue", "red", "orange"] as const satisfies readonly StickerColor[];
+
+/** The color class that stands for a standard color. */
+export const classOf = (color: StickerColor): ColorClass => CLASS_COLORS.indexOf(color) as ColorClass;
+
+/** A plain fill for each standard color, to draw it before its lit color is known. */
+export const COLOR_FILL: Record<StickerColor, string> = {
+  white: "#f4f4f4",
+  yellow: "#ffd500",
+  orange: "#ff5800",
+  red: "#c41e3a",
+  blue: "#0051ba",
+  green: "#009e60",
+};
+
+/**
  * The standard color scheme, held white up and green toward the cuber: white opposite yellow, red
  * opposite orange, blue opposite green. Nearly every speedcube is colored this way.
  */
@@ -27,20 +46,13 @@ const HOLDS: readonly Layout[] = (() => {
   return [...found.values()];
 })();
 
-/** Whether Calibration's model names are the six standard colors, one per color class. */
-export function hasStandardColors(names: readonly (StickerColor | null)[]): boolean {
-  return new Set(names).size === 6 && Object.values(STANDARD).every((n) => names.includes(n));
-}
-
 /**
- * The solved cube in Calibration's color classes, held with class `top` on U and class `front` on B
- * (toward the camera). The camera sees only those two faces; the standard scheme places the other
- * four. Null if the names are not the standard six, or if no way of holding the cube puts those two
- * colors there (they are opposite or the same).
+ * The solved cube held with class `top` on U and class `front` on B (toward the camera). The camera
+ * sees only those two faces; the standard scheme places the other four. Null if no way of holding
+ * the cube puts those two colors there (they are opposite or the same).
  */
-export function standardCube(names: readonly (StickerColor | null)[], top: ColorClass, front: ColorClass): CubeState | null {
-  if (!hasStandardColors(names)) return null;
-  const hold = HOLDS.find((h) => h.U === names[top] && h.B === names[front]);
+export function standardCube(top: ColorClass, front: ColorClass): CubeState | null {
+  const hold = HOLDS.find((h) => h.U === CLASS_COLORS[top] && h.B === CLASS_COLORS[front]);
   if (!hold) return null;
-  return FACES.flatMap((f) => Array<ColorClass>(9).fill(names.indexOf(hold[f]) as ColorClass));
+  return FACES.flatMap((f) => Array<ColorClass>(9).fill(classOf(hold[f])));
 }
