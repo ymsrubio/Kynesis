@@ -4,6 +4,7 @@ import { createFinderRunner } from "./finderUi";
 import { mountLiveReading } from "./liveReading";
 import { mountMoveLog } from "./moveLogUi";
 import { startFeed } from "./startFeed";
+import { mountTrackingReadout } from "./trackingReadout";
 
 const video = document.querySelector<HTMLVideoElement>("#feed")!;
 const status = document.querySelector<HTMLElement>("#status")!;
@@ -20,7 +21,15 @@ const moveLog = mountMoveLog({
   empty: document.querySelector<HTMLElement>("#moves-empty")!,
   status: document.querySelector<HTMLElement>("#moves-status")!,
 });
-mountLiveReading(video, document.querySelector<HTMLCanvasElement>("#finder-overlay")!, finder, moveLog);
+const readout = mountTrackingReadout({
+  toggle: document.querySelector<HTMLInputElement>("#show-tracking")!,
+  list: document.querySelector<HTMLElement>("#tracking-details")!,
+});
+readout.clear();
+mountLiveReading(video, document.querySelector<HTMLCanvasElement>("#finder-overlay")!, finder, (observation, time) => {
+  const tracked = moveLog(observation, time);
+  return tracked ? readout.show(tracked.status, tracked.details) : [];
+});
 
 mountCalibration(
   {

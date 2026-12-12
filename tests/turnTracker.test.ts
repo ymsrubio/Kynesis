@@ -90,4 +90,47 @@ describe("createTurnTracker", () => {
     hold(camera(SOLVED));
     expect(tracker.state).toBe(before);
   });
+
+  describe("details, for the tracking readout", () => {
+    it("has no check before any reading settles, and shows how long the live reading has held", () => {
+      const { tracker } = driver();
+      expect(tracker.details).toEqual({ settling: null, check: null });
+      tracker.push(camera(SOLVED), 0);
+      tracker.push(camera(SOLVED), 50);
+      expect(tracker.details.settling).toMatchObject({ heldMs: 50, settled: false });
+      expect(tracker.details.check).toBeNull();
+    });
+
+    it("says when a settled reading is not yet a solved cube to start from", () => {
+      const { tracker, hold } = driver();
+      hold(camera(applyMove(SOLVED, "R")));
+      expect(tracker.details.check).toEqual({ kind: "not-solved" });
+      hold(camera(SOLVED));
+      expect(tracker.details.check).toEqual({ kind: "solved" });
+    });
+
+    it("reports each check on a settled reading", () => {
+      const { tracker, hold } = started();
+      hold(camera(SOLVED).map((c, i) => (i === 46 ? null : c))); // one sticker hidden: nothing turned
+      expect(tracker.details.check).toEqual({ kind: "still" });
+      hold(camera(applyMove(SOLVED, "R")));
+      expect(tracker.details.check).toEqual({ kind: "move", move: "R" });
+      hold(camera(applyMoves(SOLVED, ["R", "U", "F"])));
+      expect(tracker.details.check).toEqual({ kind: "pair", moves: ["U", "F"] });
+    });
+
+    it("lists the candidates when more than one explanation fits", () => {
+      const { tracker, hold } = started();
+      hold(observe(SOLVED, ["B"]).map((c, i) => (i % 9 === 4 ? null : c))); // only B in view: a D turn is out of sight
+      expect(tracker.details.check).toMatchObject({ kind: "ambiguous" });
+      const check = tracker.details.check;
+      expect(check?.kind === "ambiguous" && check.candidates).toContain("still");
+    });
+
+    it("says when no move or pair explains a reading", () => {
+      const { tracker, hold } = started();
+      hold(camera(applyMoves(SOLVED, ["R", "U", "R'", "U'"])));
+      expect(tracker.details.check).toEqual({ kind: "unexplained" });
+    });
+  });
 });

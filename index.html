@@ -15,6 +15,11 @@
         </div>
         <p id="status" role="status">Starting…</p>
         <p><button id="finder-start" type="button">Start the Cube finder</button> <span id="finder-speed" role="status"></span></p>
+        <section class="tracking" aria-label="Tracking details">
+          <label><input id="show-tracking" type="checkbox" checked /> Show tracking details</label>
+          <dl id="tracking-details" data-testid="tracking-details"></dl>
+          <p class="legend">Still for: how long every sticker has read the same; a reading counts once it has held for 200 ms. Changing: the stickers that read differently from the last frame, ringed in red on the video. Last check: what Kynesis made of the last reading that held still.</p>
+        </section>
         <p class="legend" aria-label="Cube finder marks">Each face: outline and grid, its name (U, B, R, L), a dot per sticker filled with its color, or pink and hollow when hidden. After calibration, each dot shows the color read live from the video, lettered like the six colors under Calibration (W white, Y yellow, G green, B blue, R red, O orange); a thick amber ring means the model named a different color there. Small marks: the model's raw corners (▢), edges (◇) and inner junctions (＋).</p>
       </section>
       <aside>

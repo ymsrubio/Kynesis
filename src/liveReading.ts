@@ -15,13 +15,14 @@ import { grabFrame } from "./videoFrame";
  * characters in cube.ts order, the color class 0-5 or "." for a sticker not seen (and for every
  * center, which the move engine never needs). data-disagree
  * counts the stickers where the model named another color; data-reads counts frames read.
- * `onObservation` gets each frame's reading, with the time it was read.
+ * `onObservation` gets each frame's reading, with the time it was read, and may return stickers (by
+ * `stickerIndex`) to ring on the overlay.
  */
 export function mountLiveReading(
   video: HTMLVideoElement,
   overlay: HTMLCanvasElement,
   finder: FinderRunner,
-  onObservation: (observation: Observation, time: number) => void = () => {},
+  onObservation: (observation: Observation, time: number) => readonly number[] | void = () => {},
 ): void {
   const canvas = document.createElement("canvas");
   let latest: FinderResult | null = null;
@@ -42,13 +43,13 @@ export function mountLiveReading(
       return;
     }
     const reading = readStickers(latest.sighting, grabFrame(video, canvas), calibration);
-    drawFinderResult(overlay, video.videoWidth, video.videoHeight, latest, { reading, calibration });
-    drawn = undefined; // redraw from the model alone once the Calibration is gone
     const observation = toObservation(reading);
+    const ringed = onObservation(observation, performance.now()) ?? [];
+    drawFinderResult(overlay, video.videoWidth, video.videoHeight, latest, { reading, calibration, ringed });
+    drawn = undefined; // redraw from the model alone once the Calibration is gone
     overlay.dataset.observation = observation.map((c) => (c === null ? "." : String(c))).join("");
     overlay.dataset.disagree = String(reading.faces.reduce((n, f) => n + f.stickers.filter((s) => s.seen && !s.agrees).length, 0));
     overlay.dataset.reads = String(++reads);
-    onObservation(observation, performance.now());
   };
   requestAnimationFrame(frame);
 }
