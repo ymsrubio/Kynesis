@@ -1,4 +1,5 @@
 import { labToRgb, type Calibration } from "./calibration";
+import { stickerIndex } from "./cube";
 import type { CubePoint, FinderResult, SightedFace } from "./cubeFinder";
 import { CLASS_COLORS, COLOR_FILL } from "./standardColors";
 import type { StickerReading } from "./stickerReading";
@@ -7,6 +8,8 @@ import type { StickerReading } from "./stickerReading";
 export interface LiveColors {
   readonly reading: StickerReading;
   readonly calibration: Calibration;
+  /** Stickers (by `stickerIndex`) to ring in red: those that changed since the last reading. */
+  readonly ringed?: readonly number[];
 }
 
 const hex = ([r, g, b]: readonly number[]) =>
@@ -56,6 +59,13 @@ function drawFace(ctx: CanvasRenderingContext2D, f: SightedFace, r: number, line
     ctx.beginPath();
     ctx.arc(s.x, s.y, 1.8 * r, 0, 2 * Math.PI);
     const got = read?.[i];
+    if (got && live?.ringed?.includes(stickerIndex(f.face, got.row, got.col))) {
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, 3 * r, 0, 2 * Math.PI);
+      outlined(ctx, 2 * line, "#ff2d2d"); // red ring: read differently in the last reading
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, 1.8 * r, 0, 2 * Math.PI);
+    }
     if (live && got) {
       if (!got.seen) return outlined(ctx, line, "#ff3df5"); // hollow: hidden, color unknown
       ctx.fillStyle = hex(labToRgb(live.calibration[got.color]));

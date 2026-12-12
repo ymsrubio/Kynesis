@@ -9,18 +9,33 @@ export const SETTLE_MS = 200;
 /** Fewest readings a settled reading rests on, however slowly frames arrive. */
 export const SETTLE_READINGS = 3;
 
-export interface Settled {
+/** Where the live reading stands on its way to counting. */
+export interface Settling {
+  /** The reading now. */
   readonly observation: Observation;
   /** How long it has read the same, in milliseconds. */
   readonly heldMs: number;
+  /** How many readings in a row it has read the same. */
+  readonly readings: number;
+  /** Whether it has held for SETTLE_MS over SETTLE_READINGS readings, so it counts. */
+  readonly settled: boolean;
+  /** The stickers (by `stickerIndex`) that read differently in the previous reading. */
+  readonly changed: readonly number[];
 }
 
 export interface Settler {
-  /** The reading once it has held for SETTLE_MS over SETTLE_READINGS readings, and on every push while it still holds; otherwise null. */
-  push(observation: Observation, time: number): Settled | null;
+  /** Takes one reading and says how close it is to counting. */
+  push(observation: Observation, time: number): Settling;
 }
 
-const same = (a: Observation, b: Observation) => a.length === b.length && a.every((c, i) => c === b[i]);
+const NONE: readonly number[] = [];
+
+/** The stickers where `a` and `b` read differently. */
+function differences(a: Observation, b: Observation): readonly number[] {
+  const out: number[] = [];
+  for (let i = 0; i < b.length; i++) if (a[i] !== b[i]) out.push(i);
+  return out;
+}
 
 export function createSettler(): Settler {
   let current: Observation | null = null;
@@ -28,14 +43,16 @@ export function createSettler(): Settler {
   let readings = 0;
   return {
     push(observation, time) {
-      if (!current || !same(current, observation)) {
+      const changed = current ? differences(current, observation) : NONE;
+      if (!current || changed.length) {
         current = observation;
         since = time;
         readings = 0;
       }
       readings++;
       const heldMs = time - since;
-      return heldMs >= SETTLE_MS && readings >= SETTLE_READINGS ? { observation: current, heldMs } : null;
+      const settled = heldMs >= SETTLE_MS && readings >= SETTLE_READINGS;
+      return { observation: current, heldMs, readings, settled, changed };
     },
   };
 }
