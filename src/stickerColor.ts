@@ -1,4 +1,5 @@
 import { deltaE, rgbToLab, type Rgb } from "./calibration";
+import { isTooDark } from "./lighting";
 import type { SightedFace, Sighting, StickerColor } from "./sighting";
 
 /** RGBA pixels of one video frame, row by row. */
@@ -41,6 +42,8 @@ export function sampleAt(frame: Frame, x: number, y: number, radius: number): Rg
 export type FaceColor =
   /** No face toward the camera, or too few of its outer stickers seen. */
   | { readonly kind: "none" }
+  /** The outer stickers are too dimly lit to read their color (lighting.ts). */
+  | { readonly kind: "dark" }
   /** The outer stickers do not share one color: the face is not solved. */
   | { readonly kind: "mixed" }
   /** The face's one color, and the name the model gave it most often. */
@@ -67,6 +70,7 @@ export function readFaceColor(sighting: Sighting, frame: Frame): FaceColor {
     if (rgb) read.push({ rgb, lab: rgbToLab(rgb), name: s.color });
   });
   if (read.length < MIN_OUTER_SEEN) return { kind: "none" };
+  if (isTooDark(read.map((r) => r.rgb))) return { kind: "dark" };
   const middle = rgbToLab(medianRgb(read.flatMap((r) => [...r.rgb, 255])));
   const same = read.filter((r) => deltaE(r.lab, middle) <= UNIFORM_DELTA_E);
   if (same.length < MIN_OUTER_SEEN) return { kind: "mixed" };

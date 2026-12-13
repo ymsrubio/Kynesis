@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { classify, rgbToLab, type Rgb } from "../src/calibration";
 import { createCalibrator, OVERRIDE_MS, STEADY_MS } from "../src/calibrator";
+import { LIGHT_HOLD_MS } from "../src/lighting";
 import type { StickerColor } from "../src/sighting";
 import { CLASS_COLORS } from "../src/standardColors";
 
@@ -12,6 +13,8 @@ const RGB: Record<StickerColor, Rgb> = {
   red: [190, 30, 50],
   orange: [250, 90, 10],
 };
+/** White as a warm lamp turns it: peach. */
+const PEACH: Rgb = [235, 180, 140];
 /** In the order Calibration asks for them. */
 const COLORS: Rgb[] = CLASS_COLORS.map((c) => RGB[c]);
 /** The Cube finder runs at 5 to 30 runs a second depending on the device; tests use a slow 5. */
@@ -182,6 +185,60 @@ describe("Calibrator", () => {
       hold(c, RGB.white, STEADY_MS + OVERRIDE_MS - RUN_MS, "yellow");
       expect(c.state.captured).toHaveLength(0);
     }
+  });
+
+  it("says the face is too dark, and captures nothing, however long it is held", () => {
+    const c = createCalibrator();
+    const { hold } = clock();
+    hold(c, RGB.white, STEADY_MS - RUN_MS);
+    for (let t = RUN_MS; t < 4 * OVERRIDE_MS; t += RUN_MS) c.push({ face: { kind: "dark" }, time: 10_000 + t });
+    expect(c.state.captured).toHaveLength(0);
+    expect(c.state.notice).toBe("too-dark");
+  });
+
+  it("does not say too dark for a moment of darkness, as when the cube moves through a shadow", () => {
+    const c = createCalibrator();
+    const { push } = clock();
+    expect(push(c, null).notice).toBe("no-face");
+    const dark = { kind: "dark" } as const;
+    expect(c.push({ face: dark, time: 10_000 }).notice).toBe("no-face");
+    expect(c.push({ face: dark, time: 10_000 + LIGHT_HOLD_MS - 100 }).notice).toBe("no-face");
+    expect(c.push({ face: dark, time: 10_000 + LIGHT_HOLD_MS }).notice).toBe("too-dark");
+  });
+
+  it("still captures a face held still in light near the line, when some of its readings come out dark", () => {
+    const c = createCalibrator();
+    let t = 0;
+    for (let i = 0; i < 12; i++) c.push({ face: i % 2 ? { kind: "dark" } : solved(RGB.white), time: (t += RUN_MS / 2) });
+    expect(c.state.captured).toHaveLength(1);
+  });
+
+  it("warns that the light tints the white face, then uses it once held still OVERRIDE_MS longer, so a warm room never blocks Calibration", () => {
+    const c = createCalibrator();
+    const { hold } = clock();
+    hold(c, PEACH, STEADY_MS + OVERRIDE_MS - RUN_MS, "white");
+    expect(c.state.captured).toHaveLength(0);
+    expect(c.state.notice).toBe("tinted");
+    hold(c, PEACH, 2 * RUN_MS, "white");
+    expect(c.state.captured).toHaveLength(1);
+    expect(c.state.notice).toBeNull();
+  });
+
+  it("says first that a peach white looks like another color, on the same one wait", () => {
+    const c = createCalibrator();
+    const { hold } = clock();
+    hold(c, PEACH, STEADY_MS + OVERRIDE_MS - RUN_MS, "orange");
+    expect(c.state.notice).toBe("wrong-color");
+    hold(c, PEACH, 2 * RUN_MS, "orange");
+    expect(c.state.captured).toHaveLength(1);
+  });
+
+  it("does not warn about a white face in good, neutral light", () => {
+    const c = createCalibrator();
+    const { push } = clock();
+    const notices = Array.from({ length: 4 }, () => push(c, RGB.white, "white").notice);
+    expect(notices).toEqual([null, null, null, null]);
+    expect(c.state.captured).toHaveLength(1);
   });
 
   it("never uses a color it already has, however long it is held", () => {

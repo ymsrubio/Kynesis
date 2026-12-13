@@ -1,4 +1,4 @@
-import { classify, type Calibration, type ColorClass } from "./calibration";
+import { classify, type Calibration, type ColorClass, type Rgb } from "./calibration";
 import { stickerIndex, STICKER_COUNT, type Face } from "./cube";
 import type { Observation } from "./findMove";
 import type { Sighting, StickerColor } from "./sighting";
@@ -14,6 +14,8 @@ export type ReadSticker = {
 } & (
   | {
       readonly seen: true;
+      /** The color read from the frame. */
+      readonly rgb: Rgb;
       readonly color: ColorClass;
       /** The color the model named here on its last run. */
       readonly modelColor: StickerColor;
@@ -45,7 +47,7 @@ export function readStickers(sighting: Sighting, frame: Frame, calibration: Cali
           const rgb = s.seen ? sampleAt(frame, s.x, s.y, radius) : null;
           if (!s.seen || !rgb) return { ...place, seen: false };
           const color = classify(calibration, rgb);
-          return { ...place, seen: true, color, modelColor: s.color, agrees: CLASS_COLORS[color] === s.color };
+          return { ...place, seen: true, rgb, color, modelColor: s.color, agrees: CLASS_COLORS[color] === s.color };
         }),
       };
     }),

@@ -4,6 +4,7 @@ import { createCalibrator, type Calibrator, type CalibratorState } from "./calib
 import type { FinderRunner } from "./finderUi";
 import type { StickerColor } from "./sighting";
 import { CLASS_COLORS, COLOR_FILL } from "./standardColors";
+import { TOO_DARK } from "./lighting";
 import { readFaceColor } from "./stickerColor";
 import { grabFrame } from "./videoFrame";
 
@@ -14,8 +15,11 @@ const hex = ([r, g, b]: readonly number[]) =>
 const NOTICES = {
   "no-face": () => "Turn a face toward the camera so the Cube finder can see it, with your fingers off most of its squares.",
   "not-solved": () => "That face is not one color. Calibrate with a solved cube: each face's nine squares the same color.",
+  "too-dark": () => TOO_DARK,
   "wrong-color": (asked: StickerColor, seen: StickerColor | null) =>
     `That looks like ${seen}. Show the ${asked} face. If this is the ${asked} face, keep holding it still: it will be used in a few seconds.`,
+  tinted: () =>
+    "The light is tinting the white face, so Kynesis may mix up its colors later. Face a window or a white light if you can. If not, keep holding it still: it will be used in a few seconds.",
   "already-captured": (asked: StickerColor) => `That color is already captured. Show the ${asked} face.`,
 } as const;
 const FINDER_STOPPED = "The Cube finder is not running, so no color can be read. See the message under the video.";
