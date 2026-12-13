@@ -1,6 +1,6 @@
 import { deltaE, rgbToLab, type Calibration, type Lab } from "./calibration";
 import type { StickerColor } from "./sighting";
-import { isTinted } from "./lighting";
+import { isTinted, LIGHT_HOLD_MS } from "./lighting";
 import { CLASS_COLORS } from "./standardColors";
 import { mostCommon, type FaceColor } from "./stickerColor";
 
@@ -63,6 +63,8 @@ export function createCalibrator(): Calibrator {
   let recent: { lab: Lab; name: StickerColor | null; time: number }[] = [];
   /** When the face held still with a warning was first steady. */
   let warnedSince: number | null = null;
+  /** When the face first read too dark, in the current run of dark readings. */
+  let darkSince: number | null = null;
   let state: CalibratorState = { captured, calibration: null, notice: null, seen: null };
   const set = (notice: Notice | null, seen: StickerColor | null = null) => {
     if (notice !== state.notice || seen !== state.seen) state = { ...state, notice, seen };
@@ -75,10 +77,18 @@ export function createCalibrator(): Calibrator {
     },
     push({ face, time }) {
       if (state.calibration) return state;
+      if (face.kind === "dark") {
+        recent = [];
+        warnedSince = null;
+        darkSince ??= time;
+        // A moment of darkness (a shadow, a blurred frame) leaves the notice as it was.
+        return time - darkSince >= LIGHT_HOLD_MS ? set("too-dark") : state;
+      }
+      darkSince = null;
       if (face.kind !== "solved") {
         recent = [];
         warnedSince = null;
-        return set(face.kind === "none" ? "no-face" : face.kind === "dark" ? "too-dark" : "not-solved");
+        return set(face.kind === "none" ? "no-face" : "not-solved");
       }
       recent.push({ lab: rgbToLab(face.rgb), name: face.name, time });
       // Keep just enough readings to span STEADY_MS.

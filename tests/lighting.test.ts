@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { rgbToLab, type Rgb } from "../src/calibration";
-import { isTinted, isTooDark } from "../src/lighting";
+import { createDarkWatch, isTinted, isTooDark, LIGHT_HOLD_MS } from "../src/lighting";
 
 /** Sticker colors as a webcam sees them in good light. */
 const WELL_LIT: Record<string, Rgb> = {
@@ -17,6 +17,7 @@ const MEASURED = {
   whiteNeutral: [250, 252, 252],
   blueLit: [33, 98, 164],
   whiteWarm: [211, 180, 150],
+  blueWarm: [85, 103, 136],
   blueLightsOff: [84, 103, 129],
 } satisfies Record<string, Rgb>;
 
@@ -36,9 +37,13 @@ describe("isTooDark", () => {
     expect(isTooDark([dark, dark, dark, [255, 255, 255]])).toBe(true);
   });
 
-  it("passes a blue face measured in a lit room, and flags one measured with the room light off", () => {
+  it("passes a blue face measured in a lit room and in a warm-lit room, where it could still be read", () => {
     expect(isTooDark(Array(8).fill(MEASURED.blueLit))).toBe(false);
-    expect(isTooDark(Array(8).fill(MEASURED.blueLightsOff))).toBe(true);
+    expect(isTooDark(Array(8).fill(MEASURED.blueWarm))).toBe(false);
+  });
+
+  it("flags a face darker than the one measured with the room light off", () => {
+    expect(isTooDark(Array(8).fill(dim(MEASURED.blueLightsOff, 0.85)))).toBe(true);
   });
 
   it("has nothing to judge without stickers", () => {
@@ -59,5 +64,43 @@ describe("isTinted", () => {
   it("passes white measured under neutral light, and flags white measured under a warm room light", () => {
     expect(isTinted(rgbToLab(MEASURED.whiteNeutral))).toBe(false);
     expect(isTinted(rgbToLab(MEASURED.whiteWarm))).toBe(true);
+  });
+});
+
+describe("createDarkWatch", () => {
+  /** Feeds one judgment per 50 ms frame for `ms`, carrying on the clock; returns what was shown after each. */
+  function feeder() {
+    const watch = createDarkWatch();
+    let t = 0;
+    const feed = (dark: boolean | null, ms: number) => Array.from({ length: ms / 50 }, () => watch.push(dark, (t += 50)));
+    return { watch, feed };
+  }
+
+  it("shows dark only once it has lasted LIGHT_HOLD_MS, so a cube moving through a shadow does not flash it", () => {
+    const { feed } = feeder();
+    expect(feed(true, LIGHT_HOLD_MS - 100).every((shown) => !shown)).toBe(true);
+    feed(false, 100);
+    expect(feed(true, LIGHT_HOLD_MS - 100).every((shown) => !shown)).toBe(true);
+    expect(feed(true, 200).at(-1)).toBe(true);
+  });
+
+  it("clears only once the light has been good for LIGHT_HOLD_MS", () => {
+    const { feed } = feeder();
+    feed(true, 2 * LIGHT_HOLD_MS);
+    expect(feed(false, LIGHT_HOLD_MS - 100).every((shown) => shown)).toBe(true);
+    expect(feed(false, 200).at(-1)).toBe(false);
+  });
+
+  it("keeps what it shows while there are no stickers to judge", () => {
+    const { feed } = feeder();
+    feed(true, 2 * LIGHT_HOLD_MS);
+    expect(feed(null, 4 * LIGHT_HOLD_MS).every((shown) => shown)).toBe(true);
+  });
+
+  it("starts over, showing nothing, when reset", () => {
+    const { watch, feed } = feeder();
+    feed(true, 2 * LIGHT_HOLD_MS);
+    watch.reset();
+    expect(feed(true, 100).at(-1)).toBe(false);
   });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { classify, rgbToLab, type Rgb } from "../src/calibration";
 import { createCalibrator, OVERRIDE_MS, STEADY_MS } from "../src/calibrator";
+import { LIGHT_HOLD_MS } from "../src/lighting";
 import type { StickerColor } from "../src/sighting";
 import { CLASS_COLORS } from "../src/standardColors";
 
@@ -193,6 +194,16 @@ describe("Calibrator", () => {
     for (let t = RUN_MS; t < 4 * OVERRIDE_MS; t += RUN_MS) c.push({ face: { kind: "dark" }, time: 10_000 + t });
     expect(c.state.captured).toHaveLength(0);
     expect(c.state.notice).toBe("too-dark");
+  });
+
+  it("does not say too dark for a moment of darkness, as when the cube moves through a shadow", () => {
+    const c = createCalibrator();
+    const { push } = clock();
+    push(c, null);
+    const dark = { kind: "dark" } as const;
+    expect(c.push({ face: dark, time: 10_000 }).notice).not.toBe("too-dark");
+    expect(c.push({ face: dark, time: 10_000 + LIGHT_HOLD_MS - 100 }).notice).not.toBe("too-dark");
+    expect(c.push({ face: dark, time: 10_000 + LIGHT_HOLD_MS }).notice).toBe("too-dark");
   });
 
   it("warns that the light tints the white face, then uses it once held still OVERRIDE_MS longer, so a warm room never blocks Calibration", () => {

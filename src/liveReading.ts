@@ -1,7 +1,7 @@
 import { calibrationStore } from "./calibrationStore";
 import type { FinderResult } from "./cubeFinder";
 import type { FinderRunner } from "./finderUi";
-import { isTooDark } from "./lighting";
+import { createDarkWatch, isTooDark } from "./lighting";
 import { drawFinderResult } from "./pointOverlay";
 import type { Observation } from "./findMove";
 import { readStickers, toObservation } from "./stickerReading";
@@ -17,8 +17,8 @@ import { grabFrame } from "./videoFrame";
  * center, which the move engine never needs). data-disagree
  * counts the stickers where the model named another color; data-reads counts frames read.
  * `onObservation` gets each frame's reading, with the time it was read, and may return stickers (by
- * `stickerIndex`) to ring on the overlay. `onDark` hears, on every display frame, whether the seen
- * stickers are too dark to read (never without a Calibration and a Sighting).
+ * `stickerIndex`) to ring on the overlay. `onDark` hears, on every display frame, whether to show the
+ * too-dark notice: once the seen stickers have stayed too dark to read for a moment (never without a Calibration).
  */
 export function mountLiveReading(
   video: HTMLVideoElement,
@@ -31,6 +31,7 @@ export function mountLiveReading(
   let latest: FinderResult | null = null;
   let drawn: FinderResult | null | undefined;
   let reads = 0;
+  const dark = createDarkWatch();
   finder.listen((status) => {
     latest = status.state === "running" ? status.result : null;
   });
@@ -43,11 +44,13 @@ export function mountLiveReading(
       delete overlay.dataset.observation;
       if (drawn !== latest) drawFinderResult(overlay, video.videoWidth, video.videoHeight, latest);
       drawn = latest;
-      onDark(false);
+      if (!calibration) dark.reset();
+      onDark(dark.push(null, performance.now()));
       return;
     }
     const reading = readStickers(latest.sighting, grabFrame(video, canvas), calibration);
-    onDark(isTooDark(reading.faces.flatMap((f) => f.stickers.flatMap((s) => (s.seen ? [s.rgb] : [])))));
+    const seen = reading.faces.flatMap((f) => f.stickers.flatMap((s) => (s.seen ? [s.rgb] : [])));
+    onDark(dark.push(seen.length ? isTooDark(seen) : null, performance.now()));
     const observation = toObservation(reading);
     const ringed = onObservation(observation, performance.now()) ?? [];
     drawFinderResult(overlay, video.videoWidth, video.videoHeight, latest, { reading, calibration, ringed });
