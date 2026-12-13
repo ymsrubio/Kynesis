@@ -1,6 +1,7 @@
 import { mountCalibration } from "./calibrationUi";
 import { chooseSource } from "./chooseSource";
 import { createFinderRunner } from "./finderUi";
+import { TOO_DARK } from "./lighting";
 import { mountLiveReading } from "./liveReading";
 import { mountMoveLog } from "./moveLogUi";
 import { startFeed } from "./startFeed";
@@ -26,10 +27,20 @@ const readout = mountTrackingReadout({
   list: document.querySelector<HTMLElement>("#tracking-details")!,
 });
 readout.clear();
-mountLiveReading(video, document.querySelector<HTMLCanvasElement>("#finder-overlay")!, finder, (observation, time) => {
-  const tracked = moveLog(observation, time);
-  return tracked ? readout.show(tracked.status, tracked.details) : [];
-});
+const lightNotice = document.querySelector<HTMLElement>("#light-notice")!;
+mountLiveReading(
+  video,
+  document.querySelector<HTMLCanvasElement>("#finder-overlay")!,
+  finder,
+  (observation, time) => {
+    const tracked = moveLog(observation, time);
+    return tracked ? readout.show(tracked.status, tracked.details) : [];
+  },
+  (dark) => {
+    const text = dark ? TOO_DARK : "";
+    if (lightNotice.textContent !== text) lightNotice.textContent = text;
+  },
+);
 
 mountCalibration(
   {

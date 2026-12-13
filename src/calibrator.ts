@@ -1,10 +1,11 @@
 import { deltaE, rgbToLab, type Calibration, type Lab } from "./calibration";
 import type { StickerColor } from "./sighting";
+import { isTinted } from "./lighting";
 import { CLASS_COLORS } from "./standardColors";
 import { mostCommon, type FaceColor } from "./stickerColor";
 
 /** Why the last reading did not count toward a capture. */
-export type Notice = "no-face" | "not-solved" | "wrong-color" | "already-captured";
+export type Notice = "no-face" | "not-solved" | "too-dark" | "wrong-color" | "tinted" | "already-captured";
 
 /** One Cube finder run: what was seen of the face toward the camera. */
 export interface FaceReading {
@@ -39,10 +40,10 @@ export const STEADY_DELTA_E = 4;
 /** A new color must differ from every color already captured by at least this much, so holding one face up twice cannot fill two slots. */
 export const DISTINCT_DELTA_E = 20;
 /**
- * How much longer than STEADY_MS a face the model names as another color must be held still before
- * it is used anyway. The model's names can slip in unusual light (red and orange, white and yellow),
- * so they warn the cuber but never block Calibration. Long enough that a cuber who shows the wrong
- * face sees the notice and turns the cube first.
+ * How much longer than STEADY_MS a face with a warning (the model names it as another color, or the
+ * light tints white) must be held still before it is used anyway. The model's names can slip in
+ * unusual light (red and orange, white and yellow), and warm rooms are real, so warnings never block
+ * Calibration. Long enough that a cuber who shows the wrong face sees the notice and turns the cube first.
  */
 export const OVERRIDE_MS = 3000;
 
@@ -60,8 +61,8 @@ const mean = (labs: Lab[]): Lab => ({
 export function createCalibrator(): Calibrator {
   let captured: readonly Lab[] = [];
   let recent: { lab: Lab; name: StickerColor | null; time: number }[] = [];
-  /** When the face held still, named as another color, was first steady. */
-  let wrongSince: number | null = null;
+  /** When the face held still with a warning was first steady. */
+  let warnedSince: number | null = null;
   let state: CalibratorState = { captured, calibration: null, notice: null, seen: null };
   const set = (notice: Notice | null, seen: StickerColor | null = null) => {
     if (notice !== state.notice || seen !== state.seen) state = { ...state, notice, seen };
@@ -76,8 +77,8 @@ export function createCalibrator(): Calibrator {
       if (state.calibration) return state;
       if (face.kind !== "solved") {
         recent = [];
-        wrongSince = null;
-        return set(face.kind === "none" ? "no-face" : "not-solved");
+        warnedSince = null;
+        return set(face.kind === "none" ? "no-face" : face.kind === "dark" ? "too-dark" : "not-solved");
       }
       recent.push({ lab: rgbToLab(face.rgb), name: face.name, time });
       // Keep just enough readings to span STEADY_MS.
@@ -86,17 +87,19 @@ export function createCalibrator(): Calibrator {
       const labs = recent.map((r) => r.lab);
       const color = mean(labs);
       if (labs.some((l) => deltaE(l, color) > STEADY_DELTA_E)) {
-        wrongSince = null;
+        warnedSince = null;
         return set(null);
       }
+      const asked = CLASS_COLORS[captured.length];
       const named = mostCommon(recent.map((r) => r.name));
-      if (named && named !== CLASS_COLORS[captured.length]) {
-        wrongSince ??= time;
-        if (time - wrongSince < OVERRIDE_MS) return set("wrong-color", named);
-      } else wrongSince = null;
+      const warning = named && named !== asked ? "wrong-color" : asked === "white" && isTinted(color) ? "tinted" : null;
+      if (warning) {
+        warnedSince ??= time;
+        if (time - warnedSince < OVERRIDE_MS) return set(warning, warning === "wrong-color" ? named : null);
+      } else warnedSince = null;
       if (captured.some((l) => deltaE(l, color) < DISTINCT_DELTA_E)) return set("already-captured");
 
-      wrongSince = null;
+      warnedSince = null;
       captured = [...captured, color];
       const [a, b, c, d, e, f] = captured;
       const calibration: Calibration | null = captured.length === 6 ? [a, b, c, d, e, f] : null;

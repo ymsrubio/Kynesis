@@ -93,6 +93,11 @@ describe("readFaceColor", () => {
     expect(readFaceColor(buildSighting(scene.points), scrambled)).toEqual({ kind: "mixed" });
   });
 
+  it("says the face is too dark rather than mixed when its stickers are dimly lit", () => {
+    const noisyDark = paintFrame(FRONT, (st) => (st.row === 0 ? [25, 20, 18] : st.col === 0 ? [12, 30, 15] : [30, 10, 40]));
+    expect(readFaceColor(sighting(), noisyDark)).toEqual({ kind: "dark" });
+  });
+
   it("reads nothing when no face is toward the camera", () => {
     expect(readFaceColor({ faces: [] }, solvedWithLogo)).toEqual({ kind: "none" });
   });
