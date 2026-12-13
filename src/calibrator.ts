@@ -78,11 +78,13 @@ export function createCalibrator(): Calibrator {
     push({ face, time }) {
       if (state.calibration) return state;
       if (face.kind === "dark") {
+        darkSince ??= time;
+        // A moment of darkness (a shadow, a blurred frame, light near the line) is skipped: it
+        // leaves the notice, and the readings toward a capture, as they were.
+        if (time - darkSince < LIGHT_HOLD_MS) return state;
         recent = [];
         warnedSince = null;
-        darkSince ??= time;
-        // A moment of darkness (a shadow, a blurred frame) leaves the notice as it was.
-        return time - darkSince >= LIGHT_HOLD_MS ? set("too-dark") : state;
+        return set("too-dark");
       }
       darkSince = null;
       if (face.kind !== "solved") {

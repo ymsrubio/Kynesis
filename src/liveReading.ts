@@ -31,7 +31,7 @@ export function mountLiveReading(
   let latest: FinderResult | null = null;
   let drawn: FinderResult | null | undefined;
   let reads = 0;
-  const dark = createDarkWatch();
+  const darkWatch = createDarkWatch();
   finder.listen((status) => {
     latest = status.state === "running" ? status.result : null;
   });
@@ -44,13 +44,14 @@ export function mountLiveReading(
       delete overlay.dataset.observation;
       if (drawn !== latest) drawFinderResult(overlay, video.videoWidth, video.videoHeight, latest);
       drawn = latest;
-      if (!calibration) dark.reset();
-      onDark(dark.push(null, performance.now()));
+      // Nothing can be read: no Calibration, the Cube finder stopped, or no video. Not a lighting problem.
+      darkWatch.reset();
+      onDark(false);
       return;
     }
     const reading = readStickers(latest.sighting, grabFrame(video, canvas), calibration);
     const seen = reading.faces.flatMap((f) => f.stickers.flatMap((s) => (s.seen ? [s.rgb] : [])));
-    onDark(dark.push(seen.length ? isTooDark(seen) : null, performance.now()));
+    onDark(darkWatch.push(seen.length ? isTooDark(seen) : null, performance.now()));
     const observation = toObservation(reading);
     const ringed = onObservation(observation, performance.now()) ?? [];
     drawFinderResult(overlay, video.videoWidth, video.videoHeight, latest, { reading, calibration, ringed });

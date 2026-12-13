@@ -5,7 +5,7 @@ import type { Lab, Rgb } from "./calibration";
  * good light looks dark to the eye, but its blue channel is high, while every channel of any sticker
  * drops in a dim room.
  */
-export const brightness = (rgb: Rgb) => Math.max(rgb[0], rgb[1], rgb[2]);
+const brightness = (rgb: Rgb) => Math.max(rgb[0], rgb[1], rgb[2]);
 
 /**
  * Below this median brightness the stickers are too dark to tell apart. Measured on a laptop webcam

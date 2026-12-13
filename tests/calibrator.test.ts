@@ -199,11 +199,18 @@ describe("Calibrator", () => {
   it("does not say too dark for a moment of darkness, as when the cube moves through a shadow", () => {
     const c = createCalibrator();
     const { push } = clock();
-    push(c, null);
+    expect(push(c, null).notice).toBe("no-face");
     const dark = { kind: "dark" } as const;
-    expect(c.push({ face: dark, time: 10_000 }).notice).not.toBe("too-dark");
-    expect(c.push({ face: dark, time: 10_000 + LIGHT_HOLD_MS - 100 }).notice).not.toBe("too-dark");
+    expect(c.push({ face: dark, time: 10_000 }).notice).toBe("no-face");
+    expect(c.push({ face: dark, time: 10_000 + LIGHT_HOLD_MS - 100 }).notice).toBe("no-face");
     expect(c.push({ face: dark, time: 10_000 + LIGHT_HOLD_MS }).notice).toBe("too-dark");
+  });
+
+  it("still captures a face held still in light near the line, when some of its readings come out dark", () => {
+    const c = createCalibrator();
+    let t = 0;
+    for (let i = 0; i < 12; i++) c.push({ face: i % 2 ? { kind: "dark" } : solved(RGB.white), time: (t += RUN_MS / 2) });
+    expect(c.state.captured).toHaveLength(1);
   });
 
   it("warns that the light tints the white face, then uses it once held still OVERRIDE_MS longer, so a warm room never blocks Calibration", () => {
