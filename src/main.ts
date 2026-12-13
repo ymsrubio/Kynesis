@@ -5,6 +5,7 @@ import { mountLiveReading } from "./liveReading";
 import { mountMoveLog } from "./moveLogUi";
 import { startFeed } from "./startFeed";
 import { mountTrackingReadout } from "./trackingReadout";
+import { mountRecorder } from "./recorder";
 
 const video = document.querySelector<HTMLVideoElement>("#feed")!;
 const status = document.querySelector<HTMLElement>("#status")!;
@@ -26,8 +27,13 @@ const readout = mountTrackingReadout({
   list: document.querySelector<HTMLElement>("#tracking-details")!,
 });
 readout.clear();
+const recorder = mountRecorder(video);
+finder.listen((s) => {
+  if (s.state === "running") recorder.finder(s.result);
+});
 mountLiveReading(video, document.querySelector<HTMLCanvasElement>("#finder-overlay")!, finder, (observation, time) => {
   const tracked = moveLog(observation, time);
+  recorder.reading(observation, tracked);
   return tracked ? readout.show(tracked.status, tracked.details) : [];
 });
 
